@@ -1,0 +1,110 @@
+# A Digital Twin Approach for Production Line Quality Control
+
+A virtual quality-control line built on the [Newton](https://github.com/newton-physics/newton) physics engine, where a 3D anomaly detection model inspects every product on a moving conveyor and diverts defective ones to a reject bin.
+
+> **Status:** In progress. Planning phase completed (26 Nov 2026); analysis phase due 9 Dec 2026, final system due 30 Dec 2026.
+> Course project for *Design Processes* (Tasarım Süreçleri), Computer Engineering, Eskişehir Osmangazi University.
+
+## Why
+
+Final inspection on many production lines still relies on a human operator. As lines get faster and defects get smaller, manual inspection becomes slow and inconsistent: attention drops over a shift, two operators can judge the same part differently, only samples can be checked at high speed, and rejected parts are rarely logged.
+
+Installing an automated inspection system on a real line is expensive, and nobody knows in advance which defects it will catch. A digital twin lets us measure that in simulation first.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph M["Model development (Colab T4 GPU)"]
+        A["Anomaly-ShapeNet<br/>normal samples"] --> B["AF3AD<br/>synthetic defects"]
+        B --> C["3D anomaly<br/>detection model"]
+    end
+    subgraph L["Newton digital twin line"]
+        D["Product<br/>(OBJ mesh)"] --> E["Conveyor belt"]
+        E --> F["3D scan station<br/>(point cloud)"]
+        F --> G{"Anomaly score<br/>> threshold?"}
+        G -- no --> H["Shipping"]
+        G -- yes --> I["Sorter → reject bin"]
+    end
+    C -. anomaly score .-> G
+```
+
+1. **Model development.** AF3AD adds synthetic defects to normal Anomaly-ShapeNet samples, and a 3D anomaly detection model is trained on them. The authors' released pretrained models are tried first.
+2. **Digital twin line.** Product meshes move along a conveyor in Newton. At the scan station a point cloud is captured, the model returns an anomaly score, and a robot arm or pusher sends products above the threshold to the reject bin.
+3. **Controlled testing.** The same AF3AD defect generator is applied to products sent down the line, so every defect's type and size is known. This lets us measure exactly which defects the model catches and which it misses.
+
+## Scope
+
+| In scope | Out of scope |
+| --- | --- |
+| 3D anomaly detection model with Anomaly-ShapeNet and AF3AD | Installation in a real factory, hardware purchase |
+| Newton line with conveyor, 3D scan station and sorter | Data collection with real cameras or sensors |
+| Automatic sorting of defective products in simulation | Certification and live production |
+| Selected product categories (e.g., bottle, cup, bowl, vase) | Repairing defects (detection and sorting only) |
+
+## Evaluation
+
+- **Model:** point-level and object-level AUROC on Anomaly-ShapeNet
+- **Line:** correct sorting rate, missed-defect rate, decision time per product
+
+Results will be added after system testing.
+
+## Tech stack
+
+| Component | Tool |
+| --- | --- |
+| Physics simulation | Newton (on NVIDIA Warp) |
+| Anomaly detection | AF3AD (pretrained models first; PatchCore as fallback) |
+| Deep learning | PyTorch |
+| Data | Anomaly-ShapeNet (OBJ meshes + PCD point clouds) |
+| Compute | Google Colab, NVIDIA T4 GPU |
+| Language | Python |
+
+## Repository structure
+
+```
+.
+├── src/qc_twin/
+│   ├── data/        # dataset download, category selection, point cloud preprocessing
+│   ├── defects/     # AF3AD defect generation for training and for the line
+│   ├── model/       # anomaly detection model: loading, training, evaluation
+│   ├── sim/         # Newton scene: conveyor, scan station, sorter
+│   └── pipeline/    # model–simulation integration
+├── notebooks/       # Colab notebooks (Newton and training need an NVIDIA GPU)
+├── configs/         # experiment and simulation settings
+├── scripts/         # command-line entry points
+├── tests/           # system tests
+├── docs/            # design notes and phase summaries
+├── data/            # local datasets (not tracked, see data/README.md)
+└── results/         # metrics, logs, simulation recordings (not tracked)
+```
+
+## Getting started
+
+Newton requires an NVIDIA GPU. The team runs simulation and training on Google Colab (T4); laptops are used for coding, preprocessing and visualization.
+
+```bash
+git clone https://github.com/erenguler1/digital-twin-production-line-qc.git
+cd digital-twin-production-line-qc
+pip install -r requirements.txt
+```
+
+Dataset setup is described in [`data/README.md`](data/README.md). The Newton version will be pinned after the environment test.
+
+## Team
+
+| Member | Role |
+| --- | --- |
+| Eren Güler | Project manager, simulation (Newton line, model–simulation integration) |
+| Cem Bakan | Data (dataset, category selection, point cloud preprocessing) |
+| Hakan Dal | Model development (method selection, training, AUROC evaluation) |
+| Muhammed Yıldırım | Analysis, testing and reporting |
+
+Advisor: Dr. Yıldıray Anagün
+
+## References
+
+1. W. Li et al., "Towards Scalable 3D Anomaly Detection and Localization: A Benchmark via 3D Anomaly Synthesis and A Self-Supervised Learning Network," CVPR 2024. Dataset: [Anomaly-ShapeNet](https://github.com/Chopper-233/Anomaly-ShapeNet) (CC BY 4.0)
+2. A. Balapour, F. Hach, "Anomaly Factory 3D: A Modular Framework for Diverse Pseudo-Anomaly Synthesis in Unsupervised 3D Anomaly Detection," ECCV 2026. Code: [AF3AD](https://github.com/vpc-ccg/AF3AD) (MIT)
+3. J. Liu et al., "Real3D-AD: A Dataset of Point Cloud Anomaly Detection," NeurIPS 2023 Datasets and Benchmarks
+4. [Newton Physics](https://github.com/newton-physics/newton) (Apache 2.0)

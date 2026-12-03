@@ -1,0 +1,9 @@
+# Core dependencies. Versions will be pinned after the Newton environment test (activity F);
+# add new packages here when you start using them.
+numpy
+torch
+warp-lang
+scikit-learn
+
+# Newton physics engine: install following the official instructions and pin the tested version here.
+# https://github.com/newton-physics/newton

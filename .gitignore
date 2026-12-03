@@ -1,0 +1,46 @@
+# Datasets and generated data (large, downloaded separately)
+data/*
+!data/README.md
+*.obj
+*.pcd
+*.ply
+*.npz
+*.npy
+
+# Model weights and checkpoints
+*.pt
+*.pth
+*.ckpt
+*.onnx
+checkpoints/
+
+# Results, logs, simulation recordings
+results/*
+!results/.gitkeep
+*.usd
+*.usda
+*.mp4
+*.gif
+runs/
+wandb/
+
+# Secrets and credentials
+.env
+.env.*
+*.json.key
+credentials*.json
+service-account*.json
+kaggle.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/

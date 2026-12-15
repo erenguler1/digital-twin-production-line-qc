@@ -1,0 +1,7 @@
+zaman_s,urun,kategori,etiket,nokta_sayisi,dosya
+1.97,0,bottle0,saglam,40000,tarama/bottle0_urun_0_saglam.pcd
+3.05,1,bottle0,kusurlu,40000,tarama/bottle0_urun_1_kusurlu.pcd
+4.13,2,bottle0,saglam,40000,tarama/bottle0_urun_2_saglam.pcd
+5.21,3,bottle0,kusurlu,40000,tarama/bottle0_urun_3_kusurlu.pcd
+6.29,4,bottle0,saglam,40000,tarama/bottle0_urun_4_saglam.pcd
+7.37,5,bottle0,kusurlu,40000,tarama/bottle0_urun_5_kusurlu.pcd

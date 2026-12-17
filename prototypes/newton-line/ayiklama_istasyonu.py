@@ -19,6 +19,9 @@ import newton.examples
 import newton.ik as ik
 
 
+VANTUZ_BOY = wp.constant(0.040)   # parmak uçlarından vakum kabının ucuna kadar [m]
+
+
 class TaskType(enum.IntEnum):
     APPROACH = 0
     REFINE_APPROACH = 1
@@ -195,14 +198,14 @@ def set_target_pose_kernel(
     # Vantuz yönü: yan_aci = 0 -> üstten (aşağı bakar); >0 -> banda doğru eğik (45 = çapraz, 90 = tam yandan)
     q_down = wp.quat_from_axis_angle(wp.vec3(1.0, 0.0, 0.0), wp.pi)
     q_tool = q_down
-    grip_off = wp.vec3(0.0, 0.0, prod_top[p] + 0.004)
+    grip_off = wp.vec3(0.0, 0.0, prod_top[p] + 0.004 + VANTUZ_BOY)
     app_off = grip_off + task_offset_approach
     if yan_aci > 0.001:
         q_tool = wp.quat_from_axis_angle(wp.vec3(0.0, 1.0, 0.0), -yan_aci) * q_down
         yon = wp.vec3(wp.sin(yan_aci), 0.0, -wp.cos(yan_aci))           # vantuzun baktığı yön
         temas = wp.vec3(-prod_side_r[p], 0.0, prod_side_dz[p])           # ürünün robot tarafındaki yüzeyi
-        grip_off = temas - 0.004 * yon
-        app_off = temas - 0.08 * yon
+        grip_off = temas - (0.004 + VANTUZ_BOY) * yon                    # vakum kabının ucu yüzeye değer
+        app_off = temas - (0.05 + VANTUZ_BOY) * yon
 
     # Her görevin kendi bırakma noktası var (ret bir yanda, kalite sorumlusu diğer yanda)
     active_drop_pos = task_drop_pos[idx]
@@ -369,7 +372,7 @@ class AyiklamaIstasyonu:
         self.table_height = 0.1
         self.table_pos = wp.vec3(0.0, -0.5, 0.5 * self.table_height)
         self.table_top_center = self.table_pos + wp.vec3(0.0, 0.0, 0.5 * self.table_height)
-        self.robot_base_pos = self.table_top_center + wp.vec3(-0.5, 0.0, 0.0)
+        self.robot_base_pos = self.table_top_center + wp.vec3(-0.62, 0.0, 0.0)   # vantuz için 12 cm geri
 
         self.belt_center_x = float(self.table_top_center[0])
         self.belt_top_z = float(self.table_top_center[2])
@@ -430,6 +433,8 @@ class AyiklamaIstasyonu:
 
         # Vakum durumu
         self.vakum_urun, self.vakum_ofset, self.vakum_log = None, None, []
+        self.durus_suresi = 0.0          # bandın robot için durduğu toplam süre [s]
+        self.durus_log, self._onceki_durum = [], False   # [ürün, başlangıç, bitiş]
 
         if self.headless:
             self.viewer = newton.viewer.ViewerNull()
@@ -520,7 +525,29 @@ class AyiklamaIstasyonu:
             jqd[self.robot_qd_count + 6 * i: self.robot_qd_count + 6 * i + 6] = 0.0
             self.state_0.joint_qd.assign(jqd)
 
+    def _bant_duruyor_mu(self):
+        """Robotun alacağı bir ürün durma çizgisindeyse onun numarasını döndürür (bant durur), yoksa None.
+        Tolerans 6 mm: robotun 'ürün geldi' toleransından (8 mm) sıkı, böylece bant robottan önce durmaz."""
+        pos = self.state_0.body_q.numpy()[self.robot_body_count: self.robot_body_count + self.cube_count, :3]
+        ust_sinir = self.belt_top_z + 0.5 * self.cube_size + 0.025
+        for i in range(self.cube_count):
+            if (self.defect_labels_np[i] == 1 and abs(pos[i, 1] - self.pickup_stop_y) < 0.006
+                    and abs(pos[i, 0] - self.belt_center_x) < 0.07 and pos[i, 2] < ust_sinir):
+                return i
+        return None
+
     def step(self):
+        bekleyen = self._bant_duruyor_mu()
+        duruyor = bekleyen is not None
+        if duruyor and self.sim_time > 0.0:
+            self.durus_suresi += self.frame_dt
+        if duruyor != self._onceki_durum:                      # duruş başladı / bitti
+            if duruyor:
+                self.durus_log.append([bekleyen, round(self.sim_time, 2), None])
+            elif self.durus_log:
+                self.durus_log[-1][2] = round(self.sim_time, 2)
+            self._onceki_durum = duruyor
+        hiz = 0.0 if duruyor else self.conveyor_speed
         if self.conveyor_speed > 0.0:
             wp.launch(
                 update_conveyor_kernel,
@@ -530,7 +557,7 @@ class AyiklamaIstasyonu:
                     self.product_defective_flags, self.task_schedule, self.task_object, self.task_idx,
                     self.robot_body_count, self.num_bodies_per_world, self.robot_q_count, self.robot_qd_count,
                     self.num_q_per_world, self.num_qd_per_world, self.cube_count, self.slat_count,
-                    self.conveyor_speed, self.pickup_stop_y, self.belt_center_x, self.belt_top_z,
+                    hiz, self.pickup_stop_y, self.belt_center_x, self.belt_top_z,
                     self.belt_y_min, self.belt_y_max, self.ok_exit_y, self.cube_size, self.frame_dt,
                 ],
             )
@@ -561,13 +588,24 @@ class AyiklamaIstasyonu:
             parse_visuals_as_colliders=False,
         )
         builder.joint_q[:9] = [-3.6802115e-03, 2.3901723e-02, 3.6804110e-03, -2.3683236e00,
-                               -1.2918962e-04, 2.3922248e00, 7.8549200e-01, 0.05, 0.05]
+                               -1.2918962e-04, 2.3922248e00, 7.8549200e-01, 0.0, 0.0]
         builder.joint_target_q[:9] = [-3.6802115e-03, 2.3901723e-02, 3.6804110e-03, -2.3683236e00,
                                       -1.2918962e-04, 2.3922248e00, 7.8549200e-01, 1.0, 1.0]
         builder.joint_target_ke[:9] = [6500, 6500, 5000, 5000, 3000, 3000, 3000, 150, 150]
         builder.joint_target_kd[:9] = [450, 450, 350, 350, 200, 200, 200, 10, 10]
         builder.joint_effort_limit[:9] = [87, 87, 87, 87, 12, 12, 12, 100, 100]
         builder.joint_armature[:9] = [0.3] * 4 + [0.11] * 3 + [0.15] * 2
+
+        # Görünür vakumlu tutucu: parmak uçlarından ileri uzanan gövde + uçta vakum kabı (sadece görsel)
+        vantuz_cfg = newton.ModelBuilder.ShapeConfig(has_shape_collision=False, has_particle_collision=False,
+                                                     density=0.0)
+        L = float(VANTUZ_BOY)
+        builder.add_shape_cylinder(body=11, xform=wp.transform(wp.vec3(0.0, 0.0, 0.5 * (L - 0.008)), wp.quat_identity()),
+                                   radius=0.009, half_height=0.5 * (L - 0.008), cfg=vantuz_cfg,
+                                   color=[0.55, 0.57, 0.60], label="vantuz_govde")
+        builder.add_shape_cylinder(body=11, xform=wp.transform(wp.vec3(0.0, 0.0, L - 0.004), wp.quat_identity()),
+                                   radius=0.022, half_height=0.004, cfg=vantuz_cfg,
+                                   color=[0.12, 0.35, 0.75], label="vantuz_kap")
 
         gravcomp_attr = builder.custom_attributes["mujoco:jnt_actgravcomp"]
         if gravcomp_attr.values is None:
@@ -593,10 +631,13 @@ class AyiklamaIstasyonu:
         builder.add_shape_box(body=-1, hx=0.12, hy=0.14, hz=0.5 * self.table_height + 0.0005,
                               xform=wp.transform(self.table_pos + wp.vec3(0.0, -0.42, 0.0), wp.quat_identity()),
                               cfg=shape_cfg, color=[0.18, 0.55, 0.26])
-        # Ayıklama masası: robotun iki yanında (y < -0.5 ret, y > -0.5 kalite sorumlusu)
-        builder.add_shape_box(body=-1, hx=0.15, hy=0.45, hz=0.5 * self.table_height,
-                              xform=wp.transform(self.table_pos + wp.vec3(-0.26, 0.0, 0.0), wp.quat_identity()),
-                              cfg=shape_cfg, color=[0.62, 0.20, 0.20])
+        # Ayıklama masası iki bölge: ret (kırmızı, y < -0.5) ve kalite sorumlusu (turuncu, y > -0.5)
+        builder.add_shape_box(body=-1, hx=0.15, hy=0.225, hz=0.5 * self.table_height,
+                              xform=wp.transform(self.table_pos + wp.vec3(-0.26, -0.225, 0.0), wp.quat_identity()),
+                              cfg=shape_cfg, color=[0.70, 0.18, 0.18])
+        builder.add_shape_box(body=-1, hx=0.15, hy=0.225, hz=0.5 * self.table_height,
+                              xform=wp.transform(self.table_pos + wp.vec3(-0.26, 0.225, 0.0), wp.quat_identity()),
+                              cfg=shape_cfg, color=[0.92, 0.55, 0.12])
 
         gate_cfg = newton.ModelBuilder.ShapeConfig(has_shape_collision=False, has_particle_collision=False)
         z0 = self.belt_top_z
@@ -741,7 +782,7 @@ class AyiklamaIstasyonu:
         view = self.control.joint_target_q.reshape((self.world_count, -1))
         wp.copy(dest=view[:, :7], src=self.joint_q_ik[:, :7])
         hedef = self.control.joint_target_q.numpy()
-        hedef[7:9] = 0.04                                      # parmaklar hep açık: kavrama vakumla
+        hedef[7:9] = 0.0                                       # parmaklar kapalı: tutan parmak değil vantuz
         self.control.joint_target_q.assign(hedef)
 
         wp.launch(
@@ -759,6 +800,8 @@ class AyiklamaIstasyonu:
         bq = self.state_0.body_q.numpy()[self.robot_body_count: self.robot_body_count + self.cube_count, :3]
         print(f"\nGörev adımı: {int(self.task_idx.numpy()[0])} / {self.task_counter - 1}")
         print("Vakum olayları (zaman, durum, ürün):", self.vakum_log)
+        print(f"Bandın robot için durduğu süre: {self.durus_suresi:.1f} s / {self.sim_time:.1f} s")
+        print("Bant duruşları (ürün, başladı, bitti):", [tuple(d) for d in self.durus_log])
         for i, (p, u) in enumerate(zip(bq, self.urunler)):
             if p[0] < -0.11:
                 yer = "ayıklama masası"

@@ -478,6 +478,9 @@ class AyiklamaIstasyonu:
 
     def capture(self):
         self.graph = None
+        self.graph_ik = None
+        if not wp.get_device().is_cuda:          # Mac / CPU: CUDA grafiği yok, adımlar doğrudan çalışır
+            return
         with wp.ScopedCapture() as capture:
             self.simulate()
         self.graph = capture.graph

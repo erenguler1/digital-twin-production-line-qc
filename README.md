@@ -93,7 +93,7 @@ pip install -r requirements.txt
 Dataset setup is described in [`data/README.md`](data/README.md). The Newton version will be pinned after the environment test.
 
 ## Newton Hat Prototipi (RAD)
-6 ürün (3 sağlam, 3 kusurlu şişe) dairesel bantta taşınıyor; sanal 3B tarayıcıdan geçerken her ürünün 2048 noktalık bulutu kaydediliyor.
+6 ürün (3 sağlam, 3 kusurlu şişe) dairesel bantta taşınıyor; sanal 3B tarayıcıdan geçerken her ürünün 40.000 noktalık tam yüzey bulutu (.pcd + .npy, data/newton_scans/) kaydediliyor.
 
 ![Newton hat prototipi](prototip/hat_prototipi.gif)
 

@@ -99,6 +99,10 @@ Dataset setup is described in [`data/README.md`](data/README.md). The Newton ver
 
 ![Taranan nokta bulutları](prototypes/newton-line/taranan_nokta_bulutlari.png)
 
+**İstasyon 2: robot kol ile ayıklama (ara sürüm).** Franka kol, vakumlu tutucuyla ürünleri banttan alıyor: ret ürünleri kırmızı, kalite sorumlusu ürünleri turuncu bölgeye. Kabul ürünleri bant çıkışına devam ediyor. Bant, robot ürünü alırken duruyor (dur-kalk).
+
+![İstasyon 2 ayıklama](prototypes/newton-line/medya/ayiklama_v3.gif)
+
 ## Team
 
 | Member | Role |

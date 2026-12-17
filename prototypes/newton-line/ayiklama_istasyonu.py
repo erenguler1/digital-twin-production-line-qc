@@ -169,6 +169,7 @@ def set_target_pose_kernel(
     prod_side_r: wp.array[float],
     prod_side_dz: wp.array[float],
     yan_aci: float,
+    robot_taban: wp.vec3,
     # outputs
     ee_pos_target: wp.array[wp.vec3],
     ee_pos_target_interpolated: wp.array[wp.vec3],
@@ -210,6 +211,14 @@ def set_target_pose_kernel(
     # Her görevin kendi bırakma noktası var (ret bir yanda, kalite sorumlusu diğer yanda)
     active_drop_pos = task_drop_pos[idx]
 
+    # Bırakırken robot gövdesiyle bırakma noktasına döner: vantuz yönü ve temas ofseti dikey eksen
+    # etrafında döndürülür (ürün dik kalır, sadece kendi ekseninde döner). Alırken bant robotun tam
+    # önünde (dönüş 0), bu yüzden alma hareketi değişmez.
+    yaw = wp.atan2(active_drop_pos[1] - robot_taban[1], active_drop_pos[0] - robot_taban[0])
+    q_yaw = wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), yaw)
+    q_drop = q_yaw * q_tool
+    drop_off = wp.quat_rotate(q_yaw, grip_off)
+
     ee_quat_target = q_tool
     t_gripper = 0.0
 
@@ -226,16 +235,20 @@ def set_target_pose_kernel(
         ee_quat_target = ee_quat_prev
         t_gripper = 1.0
     elif task == TaskType.MOVE_TO_DROP_OFF.value:
-        ee_pos_target[tid] = active_drop_pos + grip_off + task_offset_lift
+        ee_pos_target[tid] = active_drop_pos + drop_off + task_offset_lift
+        ee_quat_target = q_drop
         t_gripper = 1.0
     elif task == TaskType.REFINE_DROP_OFF.value:
-        ee_pos_target[tid] = active_drop_pos + grip_off
+        ee_pos_target[tid] = active_drop_pos + drop_off
+        ee_quat_target = q_drop
         t_gripper = 1.0
     elif task == TaskType.RELEASE.value:
-        ee_pos_target[tid] = active_drop_pos + grip_off
+        ee_pos_target[tid] = active_drop_pos + drop_off
+        ee_quat_target = q_drop
         t_gripper = 1.0 - t
     elif task == TaskType.RETRACT.value:
-        ee_pos_target[tid] = active_drop_pos + grip_off + task_offset_retract
+        ee_pos_target[tid] = active_drop_pos + drop_off + task_offset_retract
+        ee_quat_target = q_drop
     elif task == TaskType.HOME.value:
         ee_pos_target[tid] = home_pos
         ee_quat_target = q_down
@@ -498,7 +511,8 @@ class AyiklamaIstasyonu:
                 s = self.product_shape_indices[i]
                 self.model.shape_color[s: s + 1].fill_(wp.vec3(*renk))
             hedef = "bantta devam" if u["karar"] == "kabul" else "robot alacak"
-            print(f"[KAPI t={self.sim_time:5.2f}s] ürün {i} {u['ad']:<20} karar: {u['karar']:<16} -> {hedef}")
+            if not getattr(self, "sessiz", False):
+              print(f"[KAPI t={self.sim_time:5.2f}s] ürün {i} {u['ad']:<20} karar: {u['karar']:<16} -> {hedef}")
 
     # ---- Vakum: GRASP'ta açılır, ürün kol ucuna bağlanır; RELEASE sonrası kapanır ----
     def _vakum(self):
@@ -714,7 +728,7 @@ class AyiklamaIstasyonu:
             lambda_initial=0.1, jacobian_mode=ik.IKJacobianType.ANALYTIC)
 
     def setup_tasks(self):
-        secilen = [i for i, f in enumerate(self.defect_labels_np) if int(f) == 1] or [0]
+        secilen = [i for i, f in enumerate(self.defect_labels_np) if int(f) == 1]
         sureler = [
             max(0.20, self.task_time), max(0.18, self.task_time * 0.85), max(0.35, self.grasp_time),
             max(0.18, self.task_time * 0.85), max(0.15, self.task_time * 0.55), max(0.18, self.task_time * 0.80),
@@ -739,6 +753,9 @@ class AyiklamaIstasyonu:
             objects.extend([self.robot_body_count + pi] * 9)
             slots.extend([slot] * 9)
             drops.extend([drop] * 9)
+        if not secilen:                    # robotun alacağı ürün yok: robot evde bekler
+            schedule, durations, objects, slots = [int(TaskType.HOME)], [1.0], [self.robot_body_count], [0]
+            drops = [wp.vec3(-0.22, -0.68, float(self.table_top_center[2]) + 0.5 * self.cube_size)]
         self.task_drop_pos = wp.array(drops, dtype=wp.vec3)
         self.task_counter = len(schedule)
         self.task_schedule = wp.array(schedule, dtype=wp.int32)
@@ -766,6 +783,7 @@ class AyiklamaIstasyonu:
                 self.task_drop_pos, self.pickup_gate_pos, self.slot_spacing, self.home_pos,
                 self.task_init_body_q, self.state_0.body_q, self.ee_index, self.num_bodies_per_world,
                 self.robot_body_count, self.prod_top, self.prod_side_r, self.prod_side_dz, self.yan_aci,
+                self.robot_base_pos,
             ],
             outputs=[
                 self.ee_pos_target, self.ee_pos_target_interpolated, self.ee_rot_target,
@@ -795,6 +813,41 @@ class AyiklamaIstasyonu:
             outputs=[self.task_idx, self.task_time_elapsed, self.task_init_body_q],
         )
 
+    def _yer(self, p):
+        if p[0] < -0.11:
+            return "ret bölgesi" if p[1] < -0.5 else "kalite bölgesi"
+        if abs(p[0]) < 0.11 and p[1] < -0.7:
+            return "bant çıkışı"
+        return "bantta / arada"
+
+    BEKLENEN = {"kabul": "bant çıkışı", "ret": "ret bölgesi", "kalite_sorumlusu": "kalite bölgesi"}
+
+    def bitti_mi(self):
+        """Her ürün varması gereken yere vardıysa ve robot işini bitirdiyse True."""
+        if self.vakum_urun is not None or int(self.task_idx.numpy()[0]) < self.task_counter - 1:
+            return False
+        bq = self.state_0.body_q.numpy()[self.robot_body_count: self.robot_body_count + self.cube_count, :3]
+        return all(self._yer(p) == self.BEKLENEN[u["karar"]] for p, u in zip(bq, self.urunler))
+
+    def sonuclar(self):
+        """Her ürün için ayıklama kaydı (parti içi zamanlar)."""
+        bq = self.state_0.body_q.numpy()[self.robot_body_count: self.robot_body_count + self.cube_count, :3]
+        vak = {}
+        for t, durum, u in self.vakum_log:
+            vak.setdefault(u, [None, None])[0 if durum == "AÇIK" else 1] = t
+        dur = {u: (b, e) for u, b, e in self.durus_log}
+        out = []
+        for i, (p, u) in enumerate(zip(bq, self.urunler)):
+            yer = self._yer(p)
+            b, e = dur.get(i, (None, None))
+            if b is not None and e is None:
+                e = round(self.sim_time, 2)
+            out.append(dict(kaynak=u["ad"], kategori=u["kategori"], karar=u["karar"], varis=yer,
+                            dogru=yer == self.BEKLENEN[u["karar"]],
+                            vakum_acik=vak.get(i, [None, None])[0], vakum_kapali=vak.get(i, [None, None])[1],
+                            durus_s=round(e - b, 2) if b is not None else 0.0))
+        return out
+
     def ozet(self):
         """Her ürünün nerede bittiğini yazdırır."""
         bq = self.state_0.body_q.numpy()[self.robot_body_count: self.robot_body_count + self.cube_count, :3]
@@ -803,16 +856,8 @@ class AyiklamaIstasyonu:
         print(f"Bandın robot için durduğu süre: {self.durus_suresi:.1f} s / {self.sim_time:.1f} s")
         print("Bant duruşları (ürün, başladı, bitti):", [tuple(d) for d in self.durus_log])
         for i, (p, u) in enumerate(zip(bq, self.urunler)):
-            if p[0] < -0.11:
-                yer = "ayıklama masası"
-            elif abs(p[0]) < 0.11 and p[1] < -0.7:
-                yer = "bant çıkışı"
-            else:
-                yer = "bantta / arada"
-            if yer == "ayıklama masası":
-                yer = "ret bölgesi" if p[1] < -0.5 else "kalite bölgesi"
-            beklenen = {"kabul": "bant çıkışı", "ret": "ret bölgesi", "kalite_sorumlusu": "kalite bölgesi"}[u["karar"]]
-            dogru = yer == beklenen
+            yer = self._yer(p)
+            dogru = yer == self.BEKLENEN[u["karar"]]
             print(f"ürün {i} {u['ad']:<20} {u['karar']:<16} -> {yer:<16} x={p[0]:+.2f} y={p[1]:+.2f} z={p[2]:.2f} "
                   f"{'✓' if dogru else '✗'}")
 
@@ -827,3 +872,87 @@ class AyiklamaIstasyonu:
         parser.add_argument("--task-time", type=float, default=0.35)
         parser.add_argument("--grasp-time", type=float, default=0.35)
         return parser
+
+
+# ---------------------------------------------------------------------------
+# 4d: tüm ürünleri partiler halinde ayıklama
+# ---------------------------------------------------------------------------
+def partilere_bol(satirlar, parti_boyu=6, bolge_kapasitesi=3, tohum=42):
+    """Ürünleri partilere böler: her partide en fazla parti_boyu ürün,
+    en fazla bolge_kapasitesi ret ve bolge_kapasitesi kalite sorumlusu ürünü olur."""
+    import math
+    ret = [r for r in satirlar if r["karar"] == "ret"]
+    kal = [r for r in satirlar if r["karar"] == "kalite_sorumlusu"]
+    kab = [r for r in satirlar if r["karar"] == "kabul"]
+    n = max(math.ceil(len(satirlar) / parti_boyu), math.ceil(len(ret) / bolge_kapasitesi),
+            math.ceil(len(kal) / bolge_kapasitesi), 1)
+    partiler = [[] for _ in range(n)]
+    k = 0
+    for liste in (ret, kal, kab):                 # sırayla dağıt: her partiye dengeli
+        for r in liste:
+            partiler[k % n].append(r)
+            k += 1
+    rng = np.random.default_rng(tohum)
+    return [[p[j] for j in rng.permutation(len(p))] for p in partiler if p]   # bantta karışık sıra
+
+
+def _tani(ist):
+    """Robot nerede takıldı: görev, ürün, hedefe uzaklık, eklem açıları."""
+    gi = int(ist.task_idx.numpy()[0])
+    gorev = TaskType(int(ist.task_schedule.numpy()[gi])).name
+    urun = int(ist.task_object.numpy()[gi]) - ist.robot_body_count
+    ee = ist.state_0.body_q.numpy()[ist.ee_index]
+    hedef = ist.ee_pos_target.numpy()[0]
+    hq = ist.ee_rot_target.numpy()[0]
+    aci = np.degrees((R.from_quat(ee[3:7]) * R.from_quat(hq).inv()).magnitude())
+    eklem = np.round(np.degrees(ist.state_0.joint_q.numpy()[:7])).astype(int).tolist()
+    ad = ist.urunler[urun]["ad"] if 0 <= urun < len(ist.urunler) else "-"
+    return (f"görev {gi}/{ist.task_counter - 1} {gorev}, ürün {urun} ({ad}), "
+            f"konum farkı {100 * np.linalg.norm(ee[:3] - hedef):.1f} cm, açı farkı {aci:.1f}°, eklemler {eklem}")
+
+
+def hatti_calistir(satirlar, args, aci=45.0, parti_boyu=6, max_sure=60.0, gorunum_olustur=None,
+                   kare_cagir=None, mesh_klasoru="test_urunler_hizali", sadece=None):
+    """Tüm ürünleri partiler halinde ayıklar. Her ürün için kayıt (dict) listesi döndürür.
+    gorunum_olustur: her parti için görüntüleyici üreten fonksiyon (video için), yoksa ViewerNull.
+    kare_cagir(ist, adim): her adımda çağrılır (video karesi almak için)."""
+    partiler = partilere_bol(satirlar, parti_boyu)
+    print(f"{len(satirlar)} ürün -> {len(partiler)} parti")
+    kayit, t0 = [], 0.0
+    for pi, parti in enumerate(partiler, 1):
+        if sadece and pi not in sadece:
+            continue
+        urunler = [dict(ad=r["kaynak"], kategori=r["kategori"], karar=r["karar"],
+                        mesh_path=f"{mesh_klasoru}/{r['kategori']}/{r['kaynak']}.obj") for r in parti]
+        gorunum = gorunum_olustur() if gorunum_olustur else newton.viewer.ViewerNull()
+        ist = AyiklamaIstasyonu(gorunum, args, urunler, aci=aci)
+        ist.sessiz = True
+        adim = 0
+        while ist.sim_time < max_sure:
+            ist.step()
+            adim += 1
+            if kare_cagir:
+                kare_cagir(ist, adim)
+            if adim % 30 == 0 and ist.bitti_mi():
+                break
+        zaman_asimi = not ist.bitti_mi()
+        sonuc = ist.sonuclar()
+        for s in sonuc:
+            s["parti"] = pi
+            s["hat_zamani_s"] = round(t0 + s["vakum_kapali"], 2) if s["vakum_kapali"] is not None else None
+        kayit += sonuc
+        dogru = sum(s["dogru"] for s in sonuc)
+        print(f"Parti {pi}/{len(partiler)}: {len(parti)} ürün "
+              f"(ret {sum(s['karar'] == 'ret' for s in sonuc)}, kalite {sum(s['karar'] == 'kalite_sorumlusu' for s in sonuc)}, "
+              f"kabul {sum(s['karar'] == 'kabul' for s in sonuc)}) -> {dogru}/{len(parti)} doğru, "
+              f"süre {ist.sim_time:.1f} s, bant duruşu {ist.durus_suresi:.1f} s")
+        if zaman_asimi:
+            print("   ZAMAN AŞIMI ->", _tani(ist))
+            for s in sonuc:
+                if not s["dogru"]:
+                    print(f"   yanlış yerde: {s['kaynak']} ({s['karar']}) -> {s['varis']}")
+        t0 += ist.sim_time
+    toplam_durus = sum(s["durus_s"] for s in kayit)
+    print(f"\nToplam: {sum(s['dogru'] for s in kayit)}/{len(kayit)} doğru | hat süresi {t0:.1f} s | "
+          f"bant duruşu {toplam_durus:.1f} s | {60 * len(kayit) / max(t0, 1e-6):.1f} ürün/dakika")
+    return kayit

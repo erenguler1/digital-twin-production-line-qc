@@ -95,9 +95,9 @@ Dataset setup is described in [`data/README.md`](data/README.md). The Newton ver
 ## Newton Hat Prototipi (RAD)
 6 ürün (3 sağlam, 3 kusurlu şişe) dairesel bantta taşınıyor; sanal 3B tarayıcıdan geçerken her ürünün 40.000 noktalık tam yüzey bulutu (.pcd + .npy, data/newton_scans/) kaydediliyor.
 
-![Newton hat prototipi](prototip/hat_prototipi.gif)
+![Newton hat prototipi](prototypes/newton-line/hat_prototipi.gif)
 
-![Taranan nokta bulutları](prototip/taranan_nokta_bulutlari.png)
+![Taranan nokta bulutları](prototypes/newton-line/taranan_nokta_bulutlari.png)
 
 ## Team
 

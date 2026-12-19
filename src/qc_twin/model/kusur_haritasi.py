@@ -9,7 +9,7 @@
 Renk ölçeği ürünler arasında sabittir (kategori eşiklerinden): böylece sağlam bir ürün
 gri kalır, kırmızı yalnızca yüksek sapmalı bölgede görünür. Ölçek:
     nokta skoru <= vmin  -> gri,   nokta skoru >= vmax -> kırmızı,   arası -> sarı/turuncu
-Ölçek HARITA_OLCEGI'nden gelir; kategori orada yoksa vmin = "ust" eşiği, vmax = 4 × "ust".
+Ölçek HARITA_OLCEGI'nden gelir; kategori orada yoksa vmin = "alt" eşiği, vmax = 4 × "alt".
 bottle0 ölçeği Newton taramalarında denendi (17 Aralık): sağlam ürün gri, şişkinlik kırmızı. (Nokta skorları ürün
 skorunun aynı birimindedir; ürün skoru nokta skorlarının ortalamasıdır.)
 """
@@ -39,9 +39,9 @@ def olcek(kategori: Optional[str], esikler: Optional[Dict] = None,
         if esikler is None:
             from .urun_skorla import esikleri_oku
             esikler = esikleri_oku()
-        ust = float(esikler[kategori]["ust"])
-        vmin = ust if vmin is None else vmin
-        vmax = 4.0 * ust if vmax is None else vmax
+        alt = float(esikler[kategori]["alt"])
+        vmin = alt if vmin is None else vmin
+        vmax = 4.0 * alt if vmax is None else vmax
     return float(vmin), float(vmax)
 
 

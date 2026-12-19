@@ -5,7 +5,7 @@ Kullanım
     from qc_twin.model.urun_skorla import urun_skorla, karar_ver
 
     skor, nokta_skorlari = urun_skorla("data/newton_scans/bottle0_urun_1_kusurlu.npy", "bottle0")
-    karar = karar_ver(skor, "bottle0")          # "kabul" | "supheli" | "ret"
+    karar = karar_ver(skor, "bottle0")          # "kabul" | "kalite_sorumlusu" | "ret"
 
 Girdi
 -----
@@ -54,6 +54,13 @@ THRESHOLDS_PATH = Path(os.environ.get("QC_THRESHOLDS", str(_REPO_ROOT / "configs
 _MODELLER: Dict[str, Tuple[object, object]] = {}   # kategori -> (model, args)
 _EV = None                                         # AF3AD değerlendirme betiği (modül)
 SON_SURE_S: float = 0.0                            # son urun_skorla çağrısının süresi [s]
+
+# İsteğe bağlı gürültü azaltma (deney için). None = kapalı; hattaki davranış değişmez.
+#   "knn:16"     her noktayı en yakın 16 komşusunun ortalamasına taşır
+#   "voksel:0.02" her noktayı bulunduğu vokselin (kenar 0,02, birim küre) ortalamasına taşır
+#   "duzlem:32"  her noktayı 32 komşusuna oturtulan yerel düzleme izdüşürür (yüzey boyunca kaymaz)
+# Nokta sayısı ve sırası korunur, nokta_skorlari girdiyle aynı sırada kalır.
+ON_FILTRE = os.environ.get("QC_ON_FILTRE") or None
 
 
 # ---------------------------------------------------------------------------
@@ -144,6 +151,36 @@ def on_isle(pts: np.ndarray) -> np.ndarray:
     return xyz.astype(np.float32)
 
 
+def gurultu_azalt(xyz: np.ndarray, filtre: str) -> np.ndarray:
+    """Birim küreye normalize bulutta yumuşatma. filtre: "knn:<k>", "duzlem:<k>" ya da "voksel:<kenar>"."""
+    tur, _, deger = filtre.partition(":")
+    if tur == "knn":
+        from scipy.spatial import cKDTree
+        k = int(deger or 16)
+        _, idx = cKDTree(xyz).query(xyz, k=k)
+        return xyz[idx].mean(axis=1).astype(np.float32)
+    if tur == "duzlem":
+        from scipy.spatial import cKDTree
+        k = int(deger or 32)
+        _, idx = cKDTree(xyz).query(xyz, k=k)
+        komsu = xyz[idx].astype(np.float64)                      # (N, k, 3)
+        merkez = komsu.mean(axis=1)
+        fark = komsu - merkez[:, None, :]
+        kov = np.einsum("nki,nkj->nij", fark, fark) / k
+        _, vek = np.linalg.eigh(kov)
+        normal = vek[:, :, 0]                                    # en küçük özdeğerin vektörü
+        uzak = ((xyz - merkez) * normal).sum(axis=1, keepdims=True)
+        return (xyz - uzak * normal).astype(np.float32)
+    if tur == "voksel":
+        h = float(deger or 0.02)
+        _, ters = np.unique(np.floor(xyz / h).astype(np.int64), axis=0, return_inverse=True)
+        ters = ters.reshape(-1)
+        say = np.bincount(ters)
+        ort = np.stack([np.bincount(ters, xyz[:, j]) for j in range(3)], axis=1) / say[:, None]
+        return ort[ters].astype(np.float32)
+    raise ValueError(f"Bilinmeyen filtre: {filtre} (knn:<k>, duzlem:<k> ya da voksel:<kenar>)")
+
+
 # ---------------------------------------------------------------------------
 # Skorlama
 # ---------------------------------------------------------------------------
@@ -158,6 +195,8 @@ def urun_skorla(nokta_bulutu, kategori: str) -> Tuple[float, np.ndarray]:
 
     t0 = time.perf_counter()
     xyz = on_isle(pts)
+    if ON_FILTRE:
+        xyz = on_isle(gurultu_azalt(xyz, ON_FILTRE))
     coords, feats, _, inverse = ME.utils.sparse_quantize(
         xyz, xyz, quantization_size=float(args.voxel_size), return_index=True, return_inverse=True)
     xyz_voxel, feat_voxel = ME.utils.sparse_collate([coords], [feats])
@@ -179,18 +218,14 @@ def esikleri_oku(yol: Union[str, Path, None] = None) -> Dict[str, Dict[str, floa
 
 
 def karar_ver(skor: float, kategori: str, esikler: Dict[str, Dict[str, float]] = None) -> str:
-    """skor < alt -> "kabul"; skor >= ust -> "ret"; arası -> "supheli".
+    """skor < alt -> "kabul"; skor >= ust -> "ret"; arası -> "kalite_sorumlusu".
 
-    Recall odaklı hatta "supheli" ürün ret kutusuna gönderilir (bkz. ret_mi).
+    Aradaki ürün otomatik ret edilmez, kalite sorumlusunun kontrolüne gider (JAD kararı).
+    Recall için alt eşik temkinli (düşük) tutulur: kusurlu bir ürün en kötü ihtimalle insana gider.
     """
     e = (esikler or esikleri_oku())[kategori]
     if skor < e["alt"]:
         return "kabul"
     if skor >= e["ust"]:
         return "ret"
-    return "supheli"
-
-
-def ret_mi(skor: float, kategori: str, esikler: Dict[str, Dict[str, float]] = None) -> bool:
-    """Recall odaklı karar: şüpheli ürünler de ret edilir (skor >= alt)."""
-    return karar_ver(skor, kategori, esikler) != "kabul"
+    return "kalite_sorumlusu"

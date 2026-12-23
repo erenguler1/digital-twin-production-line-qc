@@ -129,9 +129,54 @@ Bulgular:
    gürültüsünde sağlam ürünlerle yeniden kalibre edilmeli.
 4. **Kusur türü:** Gürültü arttıkça önce küçük kusurlar kayboluyor: bowl0 scratch 0,83 → 0,67 → 0,50 → 0,33.
 
-Sonuç: Model ideal ve düşük gürültülü çok açılı taramada hedefi sağlıyor; tek açılı ya da ~2 mm
-gürültülü taramada sağlamıyor. Sonraki adaylar: skordan önce gürültü azaltma (voksel ortalama /
-yumuşatma), eşiklerin istasyon gürültüsünde kalibrasyonu, gerekirse PatchCore yedeği.
+Sonuç ve rapor kararları (Eren ile, 19 Aralık):
+- **İstasyon gereksinimi:** çok açılı tarama + tarama gürültüsü ≤ ~1 mm.
+- **Tek açı:** tam yüzeyle eğitilmiş model tek açılı veriye taşınamıyor; çok açılı istasyon kararının kanıtı.
+- **Kalibrasyon adımı:** tarama düzeni (tarayıcı, açı, gürültü) değişirse eşikler sağlam ürünlerle yeniden
+  kalibre edilir (`scripts/model_degerlendir.py --esik-kaynagi newton --esik-yaz configs/thresholds.json`).
+  Eşiklerin taşınmaması da bir bulgu.
+- Hat ve video v1 skorlarıyla (`data/newton_scans_v1/skorlar.csv`) çalışır.
+- Kategori başına 3 sağlam olduğu için AUROC oynak; gürültü 5 tohumla yeniden üretilip ortalama ± sapma
+  verilecek (`notebooks/05_gurultu_tohum_filtre.ipynb`).
+- Gürültü azaltma denendi (aşağıda, 20 Aralık). PatchCore gelecek çalışma.
+
+## Tohumlu gürültü ve gürültü azaltma (20 Aralık 2026)
+
+Gürültü v1'den defterde üretildi (Eren'in `gurultulu(pts, sigma, tohum)`, tohum 0–4; her σ için 5 tekrar).
+Gürültü azaltma skordan önce uygulanır (`ON_FILTRE`, hatta varsayılan kapalı):
+`knn:16` (16 komşu ortalaması), `duzlem:32` / `duzlem:64` (32 / 64 komşuya oturtulan yerel düzleme izdüşüm).
+Eşikler her ayarda v1'den. Defter: `notebooks/05_gurultu_tohum_filtre.ipynb`; ham sonuç `docs/gurultu_filtre_auroc.csv`.
+
+Ortalama O-AUROC (4 kategori), 5 tohum ortalaması ± standart sapma:
+
+| Deney | Filtresiz | knn:16 | duzlem:32 | duzlem:64 |
+|---|---|---|---|---|
+| İdeal (v1) | 0,976 | 0,924 | 0,972 | **1,000** |
+| σ 0,005 (~0,5 mm) | 0,876 ± 0,039 | 0,901 ± 0,015 | 0,964 ± 0,008 | **0,977 ± 0,018** |
+| σ 0,01 (~1 mm) | 0,837 ± 0,028 | 0,875 ± 0,050 | **0,904 ± 0,012** | 0,901 ± 0,017 |
+| σ 0,02 (~2 mm) | 0,592 ± 0,085 | 0,752 ± 0,048 | 0,722 ± 0,075 | **0,816 ± 0,055** |
+| Tek açı | 0,521 | 0,545 | 0,528 | **0,611** |
+
+![O-AUROC: gürültü, tek açı ve gürültü azaltma](gurultu_filtre_auroc.png)
+
+Bulgular:
+1. Tohumlarla gürültü etkisi düzenli: filtresiz 0,98 → 0,88 → 0,84 → 0,59. Tek tohumlu denemede görülen ters sıra
+   (σ 0,005 < σ 0,01) örneklem oynaklığıymış.
+2. **Yerel düzleme izdüşüm (duzlem:64) en iyi ayar:** ideal taramada kayıp yok (1,000), ~2 mm gürültüde
+   O-AUROC'u 0,59'dan 0,82'ye çıkarıyor (hedefin üstü). ~1 mm'ye kadar 0,90–0,98.
+3. Basit komşu ortalaması (knn:16) küçük kusurları da yumuşatıyor; ideal taramada 0,98 → 0,92'ye düşürüyor.
+4. Gürültü azaltma tek açıyı kurtarmıyor (en iyi 0,61): sorun gürültü değil, görünmeyen yüzey. Çok açılı istasyon
+   kararı geçerli.
+5. Zayıf kategori bottle0: ~1 mm'de her ayarda ~0,70.
+
+Rapor için: istasyon gereksinimi çok açılı tarama; gürültü ≤ ~1 mm (filtresiz) ya da ≤ ~2 mm (duzlem:64 ön
+işlemesiyle). Filtre açılırsa eşikler aynı filtreyle yeniden kalibre edilmeli. Hat ve video filtresiz v1
+skorlarıyla çalışır; filtre hatta varsayılan olarak kapalıdır (Eren ile, 24 Aralık).
+
+**Hat hızı ve süre (filtrenin kapalı olmasının gerekçesi):** Ürünler tarayıcıdan ~0,67 sn'de bir geçiyor
+(12 cm aralık, 0,18 m/s bant). Filtresiz skorlama ürün başına ~0,08–0,16 sn ile bu aralığa rahatça sığıyor.
+duzlem:64 filtresi CPU'da tek başına ~0,7 sn sürüyor (k-d ağacı ve yerel düzlem hesabı); skorlama ~1 sn'ye çıkarsa
+tarama istasyonu darboğaz olur. Filtre açılacaksa skorlama paralel ya da GPU'da yapılmalı veya bant yavaşlatılmalı.
 
 ### Önceki deney (16–17 Aralık, 6 prototip taraması)
 

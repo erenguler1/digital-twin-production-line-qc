@@ -1,9 +1,13 @@
-# Core dependencies. Versions will be pinned after the Newton environment test (activity F);
-# add new packages here when you start using them.
+# Simülasyon (Newton hattı, prototypes/newton-line, scripts/) — test edilen sürümler
+newton[examples]==1.9.0      # warp-lang ve mujoco-warp ile birlikte gelir
+trimesh
+scipy
 numpy
-torch
-warp-lang
-scikit-learn
+pandas
+imageio
+imageio-ffmpeg
+pillow
 
-# Newton physics engine: install following the official instructions and pin the tested version here.
-# https://github.com/newton-physics/newton
+# Model (src/qc_twin/model): NVIDIA GPU + CUDA 12.8, PyTorch 2.9.1 (cu128), MinkowskiEngine 0.5.4.
+# Kurulum ayrı yapılır: notebooks/03_model_uyarlama_esik.ipynb (docs/model_modulu.md)
+scikit-learn

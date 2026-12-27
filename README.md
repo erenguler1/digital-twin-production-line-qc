@@ -90,7 +90,16 @@ cd digital-twin-production-line-qc
 pip install -r requirements.txt
 ```
 
-Dataset setup is described in [`data/README.md`](data/README.md). The Newton version will be pinned after the environment test.
+Dataset setup is described in [`data/README.md`](data/README.md). Simulation uses Newton 1.9.0 (`requirements.txt`); the model environment is set up in `notebooks/03_model_uyarlama_esik.ipynb`.
+
+## Final demo: iki istasyonlu hat
+İstasyon 1'de ürünler dairesel bantta 3B tarama kapısından geçer. Kapıda 40.000 noktalık bulut alınır, AF3AD modeli skor üretir ve eşiklere göre karar verilir: yeşil kabul, turuncu kalite sorumlusu, kırmızı ret. İstasyon 2'de Franka kol, vakumlu tutucuyla ret ve kalite ürünlerini ayırır. Kabul ürünleri bantta devam eder, bant da robot ürünü alırken durur (dur-kalk). Kararlar gerçektir: `data/newton_scans_v1/kararlar.csv`, skor_kaynagi = model_v1.
+
+Sonuç (38 test ürünü): 38/38 ürün doğru bölgeye gitti, kaçan kusur yok, hat 17,2 ürün/dk çalıştı.
+
+![Final demo](prototypes/newton-line/medya/final_video.gif)
+
+Video: `prototypes/newton-line/medya/final_video.mp4`. Yeniden üretmek için `python prototypes/newton-line/final_video.py` çalıştırılır.
 
 ## Newton Hat Prototipi (RAD)
 6 ürün (3 sağlam, 3 kusurlu şişe) dairesel bantta taşınıyor; sanal 3B tarayıcıdan geçerken her ürünün 40.000 noktalık tam yüzey bulutu (.pcd + .npy, data/newton_scans/) kaydediliyor.

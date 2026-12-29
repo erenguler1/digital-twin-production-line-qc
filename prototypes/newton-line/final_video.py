@@ -2,6 +2,7 @@
 # Gerçek kararlar kullanılır: data/newton_scans_v1/kararlar.csv (skor_kaynagi = model_v1).
 #
 # Kullanım (repo kök klasöründe):  python prototypes/newton-line/final_video.py
+# Düşük çözünürlüklü hızlı deneme:  python prototypes/newton-line/final_video.py --hizli
 # Çıktı: prototypes/newton-line/medya/final_video.mp4 ve final_video.gif
 # Ekran kartı olmayan makinede (Linux/Colab) önce sanal ekran gerekir (Xvfb + Mesa, newton_hat.ipynb ilk hücre).
 import csv
@@ -24,7 +25,8 @@ import tarama_istasyonu as ti     # noqa: E402
 KARARLAR = "data/newton_scans_v1/kararlar.csv"
 MESH = "data/test_urunler_hizali"
 CIKTI = "prototypes/newton-line/medya/final_video"
-W, H, FPS = 960, 544, 25
+K = 1 if "--hizli" in sys.argv else 2                    # 2: tam HD (1920x1080), 1: 960x540
+W, H, FPS = 960 * K, 540 * K, 25
 KAMERA_1_GENIS = ((4.2, -2.6, 2.8), (1.2, 0.0, 0.6))   # (göz, bakılan nokta): tüm dairesel hat
 KAMERA_1_YAKIN = ((2.9, -1.3, 1.35), (1.8, -0.25, 0.6))  # tarama kapısı yakından
 KAMERA_2 = dict(pos=(0.8, -1.4, 0.95), pitch=-30.0, yaw=120.0)
@@ -46,49 +48,50 @@ def font(boy, kalin=False):
     return ImageFont.load_default(size=boy)
 
 
-F_BUYUK, F_ORTA, F_KUCUK, F_BASLIK = font(32, True), font(20, True), font(17), font(20, True)
+F_BUYUK, F_ORTA, F_KUCUK, F_BASLIK = font(32 * K, True), font(20 * K, True), font(17 * K), font(20 * K, True)
 
 
 def kutu(d, xy, alfa=170):
-    d.rounded_rectangle(xy, radius=10, fill=(15, 18, 24, alfa))
+    d.rounded_rectangle(xy, radius=10 * K, fill=(15, 18, 24, alfa))
 
 
 def lejant(d, x, y):
     for k in ("kabul", "kalite_sorumlusu", "ret"):
-        d.rounded_rectangle((x, y + 3, x + 16, y + 19), radius=3, fill=KARAR_RGB[k])
-        d.text((x + 24, y), KARAR_AD[k].title() if k != "ret" else "Ret", font=F_KUCUK, fill="white")
-        x += 24 + d.textlength(KARAR_AD[k].title(), font=F_KUCUK) + 22
+        ad = {"kabul": "Kabul", "kalite_sorumlusu": "Kalite sorumlusu", "ret": "Ret"}[k]
+        d.rounded_rectangle((x, y + 3 * K, x + 16 * K, y + 19 * K), radius=3 * K, fill=KARAR_RGB[k])
+        d.text((x + 24 * K, y), ad, font=F_KUCUK, fill="white")
+        x += 46 * K + d.textlength(ad, font=F_KUCUK)
 
 
 def yazi_ekle(kare, baslik, satirlar=(), sag=(), lejant_goster=True):
     img = Image.fromarray(kare).convert("RGBA")
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    kutu(d, (12, 12, 12 + d.textlength(baslik, font=F_BASLIK) + 28, 50))
-    d.text((26, 20), baslik, font=F_BASLIK, fill="white")
+    kutu(d, (12 * K, 12 * K, 40 * K + d.textlength(baslik, font=F_BASLIK), 50 * K))
+    d.text((26 * K, 20 * K), baslik, font=F_BASLIK, fill="white")
     if satirlar:
-        gen = max(d.textlength(s, font=F_KUCUK) for s, _ in satirlar) + 30
-        kutu(d, (12, H - 18 - 26 * len(satirlar), 12 + gen, H - 10))
+        gen = max(d.textlength(s, font=F_KUCUK) for s, _ in satirlar) + 30 * K
+        kutu(d, (12 * K, H - (18 + 26 * len(satirlar)) * K, 12 * K + gen, H - 10 * K))
         for i, (s, renk) in enumerate(satirlar):
-            d.text((26, H - 12 - 26 * (len(satirlar) - i)), s, font=F_KUCUK, fill=renk)
+            d.text((26 * K, H - (12 + 26 * (len(satirlar) - i)) * K), s, font=F_KUCUK, fill=renk)
     if sag:
-        gen = max(d.textlength(s, font=F_KUCUK) for s, _ in sag) + 30
-        kutu(d, (W - 12 - gen, 12, W - 12, 22 + 26 * len(sag)))
+        gen = max(d.textlength(s, font=F_KUCUK) for s, _ in sag) + 30 * K
+        kutu(d, (W - 12 * K - gen, 12 * K, W - 12 * K, (22 + 26 * len(sag)) * K))
         for i, (s, renk) in enumerate(sag):
-            d.text((W - gen, 20 + 26 * i), s, font=F_KUCUK, fill=renk)
+            d.text((W - gen, (20 + 26 * i) * K), s, font=F_KUCUK, fill=renk)
     if lejant_goster:
-        kutu(d, (W - 395, H - 44, W - 12, H - 10))
-        lejant(d, W - 380, H - 38)
+        kutu(d, (W - 395 * K, H - 44 * K, W - 12 * K, H - 10 * K))
+        lejant(d, W - 380 * K, H - 38 * K)
     return np.array(Image.alpha_composite(img, ov).convert("RGB"))
 
 
 def kart(ust, alt=(), sure=3.0):
     img = Image.new("RGB", (W, H), (14, 17, 23))
     d = ImageDraw.Draw(img)
-    y = H // 2 - 30 - 18 * len(alt)
+    y = H // 2 - (30 + 18 * len(alt)) * K
     d.text((W // 2, y), ust, font=F_BUYUK, fill="white", anchor="mm")
     for i, (s, renk) in enumerate(alt):
-        d.text((W // 2, y + 60 + 34 * i), s, font=F_ORTA if i == 0 else F_KUCUK, fill=renk, anchor="mm")
+        d.text((W // 2, y + (60 + 34 * i) * K), s, font=F_ORTA if i == 0 else F_KUCUK, fill=renk, anchor="mm")
     return [np.array(img)] * int(sure * FPS)
 
 
@@ -136,7 +139,7 @@ def istasyon_1(yazici, satirlar):
         alt = []
         for j in ist.taranan[-3:]:
             r = satirlar[j]
-            alt.append((f"{r['kaynak']:<20}  skor {float(r['skor']):.2e}  →  {KARAR_AD[r['karar']]}",
+            alt.append((f"{r['kaynak']:<20}  skor {f"{float(r['skor']):.2e}".replace(".", ",")}  →  {KARAR_AD[r['karar']]}",
                         KARAR_RGB[r["karar"]]))
         sag = [(f"Taranan: {len(ist.taranan)}/{len(satirlar)}", "white"),
                (f"Kabul: {sayac['kabul']}", KARAR_RGB["kabul"]),
@@ -167,7 +170,7 @@ def istasyon_2(yazici, parti, args):
         ist.render()
         biten = sum(1 for _, durum, _ in ist.vakum_log if durum == "KAPALI")
         sag = [(f"Robot ayıkladı: {biten}/{alinacak}", "white"),
-               (f"Bant duruşu: {ist.durus_suresi:.1f} s / {ist.sim_time:.1f} s", "white")]
+               (f"Bant duruşu: {ist.durus_suresi:.1f} s / {ist.sim_time:.1f} s".replace(".", ","), "white")]
         alt = []
         if ist._bant_duruyor_mu() is not None:
             alt.append(("■ BANT DURDU · robot ürünü alıyor", (255, 210, 90)))
@@ -192,7 +195,7 @@ def main():
     sys.argv = ["final_video"]
     args = ai.AyiklamaIstasyonu.create_parser().parse_known_args()[0]
     os.makedirs(os.path.dirname(CIKTI), exist_ok=True)
-    yazici = imageio.get_writer(CIKTI + ".mp4", fps=FPS, codec="libx264", quality=8, macro_block_size=16)
+    yazici = imageio.get_writer(CIKTI + ".mp4", fps=FPS, codec="libx264", quality=8, macro_block_size=2)
 
     for k in kart("Üretim Hattı Kalite Kontrolü için Dijital İkiz",
                   [("Newton fizik motoru · 3B tarama · AF3AD anomali modeli · robot kol", "white"),
@@ -219,7 +222,7 @@ def main():
     yanlis_ret = sum(r["etiket"] == "saglam" and r["karar"] == "ret" for r in satirlar)
     c = Counter(r["karar"] for r in satirlar)
     for k in kart("Sonuç · 38 test ürünü",
-                  [(f"{dogru}/{n} ürün doğru bölgeye ayıklandı", KARAR_RGB["kabul"]),
+                  [(f"{dogru}/{n} ürün kararına uygun bölgeye gitti", KARAR_RGB["kabul"]),
                    (f"Kaçan kusur: {kacan}   ·   Yanlış ret: {yanlis_ret}", "white"),
                    (f"Kabul {c['kabul']}   ·   Kalite sorumlusu {c['kalite_sorumlusu']}   ·   Ret {c['ret']}", "white"),
                    ("Hat süresi 132,7 s · 17,2 ürün/dk · darboğaz: robot kol", (160, 170, 185))], 5.0):

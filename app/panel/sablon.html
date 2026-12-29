@@ -295,7 +295,7 @@ function renkH(v){ const t = v/255; if (t < .3){ const a=t/.3; return [104+a*141
 function birlestir(a, b){ const c = new a.constructor(a.length + b.length); c.set(a); c.set(b, a.length); return c; }
 function yakinVeri(u){       // kusur çevresinin sık noktaları (yalnızca yakınlaşınca çizilir)
   if (!u.yakin) return null;
-  return u._yk = u._yk || {p: new Int16Array(bayt(u.yakin.p).buffer), ref: new Int16Array(bayt(u.yakin.ref).buffer), g: bayt(u.yakin.g)};
+  return u._yk = u._yk || {p: new Int16Array(bayt(u.yakin.p).buffer), ref: new Int16Array(bayt(u.yakin.ref).buffer), fark: bayt(u.yakin.g), model: u.yakin.h && bayt(u.yakin.h)};
 }
 function sahne(cv, P, H, P2, H2){
   const n1 = P.length / 3;
@@ -432,7 +432,7 @@ function goster(no){
         </div>
         <div class="sahneler ${karsilastir && ref ? "iki" : ""}">
           <div class="goruntu"><canvas id="cv1"></canvas><div class="etk">Bu ürün${testModu ? " · " + u.kaynak : ""}</div>
-            ${harita(u) ? `<div class="lejant">az <i></i> çok fark</div>` : ""}
+            ${harita(u) ? `<div class="lejant">az <i></i> çok ${renkMod === "model" && u.h ? "sapma" : "fark"}</div>` : ""}
             <div class="zoom">${kusurBolgesi(u) ? `<button id="z-kusur" title="Kusura yakınlaş (Z)" aria-label="Kusura yakınlaş"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>` : ""}
               <button id="z-eksi" title="Uzaklaş (−)" aria-label="Uzaklaş">−</button><button id="z-arti" title="Yakınlaş (+)" aria-label="Yakınlaş">+</button></div>
             <div class="not">Sürükleyerek döndür</div></div>
@@ -440,7 +440,7 @@ function goster(no){
         </div>
         <h3>Kusurun yeri</h3>
         <div style="color:var(--soluk);font-size:13px">${!harita(u) ? (kosul !== "ideal" ? "Kusur haritası yalnızca ideal taramada gösterilir." : "Kusur haritası kapalı.")
-          : renkMod === "model" && u.h ? "Modelin nokta bazlı sapması gösteriliyor: sarı ve kırmızı bölgeler kusurlu olma ihtimali yüksek yerler."
+          : renkMod === "model" && u.h ? "Yapay zekâ modelinin nokta bazlı sapması: sarı ve kırmızı bölgeler modelin kusurlu gördüğü yerler; model yanılabilir, referans farkıyla karşılaştırın. Karar, sapmaların ürün ortalamasından (skor) verilir."
           : `<b style="color:var(--yazi)">${u.fark < 2 ? "Sağlam referanstan belirgin bir fark görünmüyor" : "Sarı ve kırmızı bölge sağlam referanstan farklı"}</b> (en büyük fark yaklaşık ${sayi(u.fark, 1)} mm). Bu harita iki yüzeyin geometrik karşılaştırmasıdır; sistem kararını modelin skoru verir.`}</div>
       </div>
       <div>
@@ -477,6 +477,7 @@ function goster(no){
     </div>`;
   if ($("renk")) $("renk").onchange = e => { renkMod = e.target.value; e.target.blur(); goster(no); };
   G3.kusur = kusurBolgesi(u);
+  if (G3.urun === no && G3.zoomH > 1) G3.odakH = G3.kusur ? G3.kusur.p : G3.odakH;      // harita türü değişince yeni bölgeye kay
   if (G3.urun !== no) { G3.zoom = G3.zoomH = 1; G3.odak = [0,0,0]; G3.odakH = [0,0,0]; G3.urun = no; G3.dur = false; G3.t = 0; G3.merkez = kusurAcisi(u); if (G3.merkez !== null) G3.aci = G3.merkez; }
   $("z-arti").onclick = () => zoomAyarla(G3.zoomH * 1.5); $("z-eksi").onclick = () => zoomAyarla(G3.zoomH / 1.5);
   if ($("z-kusur")) $("z-kusur").onclick = kusuraYakinlas;
@@ -493,8 +494,8 @@ function goster(no){
     if ($("b-geri-al")) $("b-geri-al").onclick = () => { sakla(); delete kayit[no]; kaydet(); ozet(); goster(no); };
     $("b-kusurlu").onclick = () => isle(no, "kusurlu"); $("b-alarm").onclick = () => isle(no, "yanlis_alarm");
   }
-  const yk = harita(u) && renkMod === "fark" ? yakinVeri(u) : null;      // sık noktaların rengi yalnızca referans farkı için var
-  const s = [sahne($("cv1"), noktalar(u, kosul), harita(u), yk && yk.p, yk && yk.g)];
+  const yk = harita(u) ? yakinVeri(u) : null, ykRenk = yk && (renkMod === "model" && u.h ? yk.model : yk.fark);
+  const s = [sahne($("cv1"), noktalar(u, kosul), harita(u), ykRenk && yk.p, ykRenk)];
   if ($("cv2")) s.push(sahne($("cv2"), u.ref_p ? (u._r = u._r || new Int16Array(bayt(u.ref_p).buffer)) : noktalar(ref, kosul) || noktalar(ref, "ideal"), null, yk && yk.ref));
   G3.liste = s;
 }

@@ -134,21 +134,21 @@ bottle0, 1 mm gürültüde dört ayarın hiçbirinde 0,80'e ulaşmıyor (0,689�
 
 ## 5. Model sonuçları (analiz fazı, veri seti)
 
-Anomaly-ShapeNet test örneklerinde hazır AF3AD modelleri: ortalama O-AUROC 0,999, ortalama P-AUROC 0,968 (Analiz Fazı Raporu, Tablo 21). Newton taramalarında P-AUROC ölçülmemiştir.
+Anomaly-ShapeNet test örneklerinde hazır AF3AD modelleri: ortalama O-AUROC 0,999, ortalama P-AUROC 0,968 (Analiz Fazı Raporu, Tablo 21). Newton taramalarında nokta bazlı gerçek etiket yoktur; sağlam referanstan 2 mm'den fazla sapan noktalar kusurlu sayıldığında ortalama P-AUROC 0,971'dir (25/26 üründe ≥ 0,85, `scripts/nokta_auroc.py`).
 
 ## 6. Gereksinim izlenebilirliği (Analiz Raporu, Tablo 32)
 
 | No | Gereksinim (kısa) | Durum | Açıklama |
 | --- | --- | --- | --- |
 | İG-1 | Her ürünü 3B tara | Karşılandı | 38 ürün Newton hattında kapıdan geçerken 40.000 noktalık bulut alındı (`newton_hat.ipynb`); final video bu kayıtları kullanır |
-| İG-2 | 0–1 arası skor ve nokta skor haritası | Kısmen | Nokta skoru ve harita kodu var; skor 0–1 ölçeğinde değil, ortalama sapma (~1e-4 – 1e-3) |
+| İG-2 | 0–1 arası skor ve nokta skor haritası | Kısmen | Nokta skor haritası panelde; skor 0–1 ölçeğinde değil, ortalama sapma (~1e-4 – 1e-3) |
 | İG-3 | Yalnız sağlam örnek + yapay kusurla öğrenme | Hazır modelle | Projede eğitim yapılmadı, yayımlanmış AF3AD modelleri kullanıldı |
 | İG-4 | Eşiği aşan ürün otomatik ayrılsın | Karşılandı | Üç bölgeli karara genişletildi |
 | İG-5 | Ayrılan ürünler insan onayına | Karşılandı | Panelde doğrulama formu var; otomatik testi yok |
 | İG-6 | Karar ve doğrulama sonucu kaydı | Kısmen | Skor ve karar `kararlar.csv`'de; doğrulama sonucu panelden ayrı CSV olarak iniyor |
 | İG-7 | Vardiya raporu | Karşılandı | Paneldeki "Vardiya raporu" sekmesi; otomatik testi yok |
 | İG-8 | Türü ve büyüklüğü bilinen kusurlu ürünler | Kısmen | Kusur türü kayıtlı, büyüklüğü kayıtlı değil |
-| İG-9 | P-AUROC ≥ 0,85 | Veri setinde karşılandı | 0,968; Newton taramalarında ölçülmedi |
+| İG-9 | P-AUROC ≥ 0,85 | Karşılandı | Veri setinde 0,968; Newton taramalarında yaklaşık etiketle 0,971 |
 | İG-9 | Doğru ayıklama ≥ %90 | Karşılandı | 38/38 (karara uygun bölge) |
 | İG-9 | Karar süresi ≤ 1 s | Model için karşılandı | ≤ 465 ms (ön işleme dahil); tarama süresi dahil değil |
 

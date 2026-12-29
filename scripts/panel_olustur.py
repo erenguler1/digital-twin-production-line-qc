@@ -19,6 +19,7 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARAMA = os.path.join(KOK, "data", "newton_scans_v1")
 NOKTA_SKOR = os.path.join(TARAMA, "nokta_skorlari")
 FARK = os.path.join(TARAMA, "referans_farki.npz")
+MODEL_ALT, MODEL_UST = 4, 16                   # model sapması renk ölçeği, kategorinin alt eşiğinin katı
 YAKIN_NOKTA = 6000                             # kusur çevresinde eklenen en fazla nokta
 FARK_ALT, FARK_UST = 12, 60                    # renk ölçeği, binde bir (≈ 1,2 mm gri biter, 6 mm tam kırmızı); tüm ürünlerde aynı
 ESIK = os.path.join(KOK, "configs", "thresholds.json")
@@ -59,13 +60,15 @@ def urun_verisi(satir, esik, rng, fark):
         if os.path.exists(yol):
             deney[anahtar] = b64(sikistir(np.load(yol).astype(np.float32), DENEY_NOKTA, rng, merkez, olcek)[0])
 
-    harita = None
+    harita, model = None, None
     yol = os.path.join(NOKTA_SKOR, ad + ".npy")
-    if os.path.exists(yol):
-        s = np.load(yol).astype(np.float32)[sec]
-        # ölçek kategori eşiğinden, ürünler arasında sabit (Hakan'ın kusur_haritasi.renklendir mantığı)
-        ust = esik.get(satir["kategori"], {}).get("ust", float(s.max()) or 1.0)
-        harita = np.clip(s / (2.0 * ust) * 255, 0, 255).astype(np.uint8)
+    if os.path.exists(yol) and satir["kategori"] in esik:
+        # Ölçek kategori eşiğinden, ürünler arasında sabit. kusur_haritasi.renklendir'in varsayılanı (alt–4×alt)
+        # sağlam yüzeylerin yarısını renklendirdiği için panelde 4×alt'a kadar gri, 16×alt'ta tam kırmızı kullanılır.
+        alt = esik[satir["kategori"]]["alt"]
+        m = np.load(yol).astype(np.float32)
+        model = np.clip((m / alt - MODEL_ALT) / (MODEL_UST - MODEL_ALT) * 255, 0, 255).astype(np.uint8)
+        harita = model[sec]
 
     no, g, ref_p = int(satir["urun"]), None, None
     if f"fark_{no}" in fark:
@@ -85,6 +88,7 @@ def urun_verisi(satir, esik, rng, fark):
         rp = rp if len(rp) <= YAKIN_NOKTA else rp[rng.choice(len(rp), YAKIN_NOKTA, replace=False)]
         kodla = lambda a: b64(np.round(np.clip((a - merkez) / olcek, -1.02, 1.02) * 32000).astype(np.int16))
         yakin = {"p": kodla(bulut[i]), "ref": kodla(rp),
+                 "h": b64(model[i]) if model is not None else None,
                  "g": b64(np.clip((d[i] - FARK_ALT) / (FARK_UST - FARK_ALT) * 255, 0, 255).astype(np.uint8))}
 
     return {

@@ -30,12 +30,13 @@ pip install pytest numpy
 python -m pytest tests -v
 ```
 
-**Sonuç (29 Aralık 2026):** 35 testin 35'i geçti. Testler modeli ve simülasyonu yeniden çalıştırmaz; kayıtlı çıktıların tutarlılığını doğrular.
+**Sonuç (29 Aralık 2026):** 37 testin 37'si geçti. Testler modeli ve simülasyonu yeniden çalıştırmaz; kayıtlı çıktıların tutarlılığını doğrular.
 
 | Test grubu | Doğrulanan |
 | --- | --- |
 | Eşik dosyası | 4 kategori var; `0 < alt < ust` |
-| Karar sınırları | `skor < alt` kabul; `alt ≤ skor < ust` kalite sorumlusu; `skor ≥ ust` ret; geçersiz (NaN) skor kabul edilmiyor |
+| Karar sınırları | `skor < alt` kabul; `alt ≤ skor < ust` kalite sorumlusu; `skor ≥ ust` ret; geçersiz (NaN) skor kabul edilmiyor; eşik yoksa kalite sorumlusu |
+| Parti bölme | Partide en fazla 6 ürün, 3 ret, 3 kalite sorumlusu; 38 ürünün her biri bir kez dağıtılıyor |
 | Kod tutarlılığı | `entegrasyon.py` içindeki karar kuralı ve yedek eşikler model modülü ve eşik dosyasıyla aynı |
 | Kayıt bütünlüğü | 38 tekil ürün; kaçan kusur 0; ayıklama 38/38; `skor_kaynagi = model_v1` |
 | Yeniden üretilebilirlik | Kararlar skor + eşikten, eşikler de `esik_hesapla` kuralıyla v1 skorlarından yeniden elde ediliyor |

@@ -101,6 +101,16 @@ Sonuç (38 test ürünü): 38/38 ürün doğru bölgeye gitti, kaçan kusur yok,
 
 Video: `prototypes/newton-line/medya/final_video.mp4`. Yeniden üretmek için `python prototypes/newton-line/final_video.py` çalıştırılır.
 
+## Kalite sorumlusu paneli
+Ret ve kalite sorumlusu kararı verilen ürünlerin doğrulandığı ekran (analizdeki işlem 7 ve 8). Dört sekmesi vardır:
+
+- **Ürünler:** skor ve eşiğe göre konumu, sistem kararı, döndürülebilir 3B tarama, sağlam referansla karşılaştırma ve doğrulama formu. Kalite sorumlusu ürünü "kusurlu" ya da "yanlış alarm" olarak işaretler; kayıtlar CSV olarak indirilir.
+- **Hat zaman çizelgesi:** tarama, robot ayıklama ve bant duruşlarının oynatılabilir kaydı.
+- **Dayanıklılık:** gürültülü ve tek açılı taramalar ile bu koşullardaki O-AUROC sonuçları.
+- **Vardiya raporu:** ret oranı, kusur türü dağılımı, kategori bazlı skor ve eşik grafiği.
+
+Ürünlerin gerçek etiketi varsayılan olarak gizlidir, "Test modu" düğmesiyle açılır. `app/panel/kalite_paneli.html` dosyası çift tıklanınca tarayıcıda açılır ve internet gerektirmez. Yeniden üretmek için `python scripts/panel_olustur.py` çalıştırılır.
+
 ## Newton Hat Prototipi (RAD)
 6 ürün (3 sağlam, 3 kusurlu şişe) dairesel bantta taşınıyor; sanal 3B tarayıcıdan geçerken her ürünün 40.000 noktalık tam yüzey bulutu (.pcd + .npy, data/newton_scans/) kaydediliyor.
 

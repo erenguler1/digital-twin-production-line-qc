@@ -1,0 +1,111 @@
+# Kalite sorumlusu paneli: kararlar.csv + taramalar -> tek dosyalık HTML (internet gerektirmez).
+#
+# Kullanım (repo kök klasöründe):
+#   python scripts/panel_olustur.py
+#   -> app/panel/kalite_paneli.html  (tarayıcıda çift tıklayarak açılır)
+#
+# Hakan'ın nokta skorları varsa (data/newton_scans_v1/nokta_skorlari/urun_XX_<kaynak>.npy, 40.000 eleman)
+# kusur haritası olarak boyanır; yoksa nokta bulutu yüksekliğe göre gri-mavi gösterilir.
+import argparse
+import base64
+import csv
+import json
+import os
+
+import numpy as np
+
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TARAMA = os.path.join(KOK, "data", "newton_scans_v1")
+NOKTA_SKOR = os.path.join(TARAMA, "nokta_skorlari")
+ESIK = os.path.join(KOK, "configs", "thresholds.json")
+SABLON = os.path.join(KOK, "app", "panel", "sablon.html")
+CIKTI = os.path.join(KOK, "app", "panel", "kalite_paneli.html")
+NOKTA = 6000                                   # panelde ürün başına gösterilen nokta sayısı
+DENEY_NOKTA = 3000                             # dayanıklılık koşullarında ürün başına nokta
+AUROC = os.path.join(KOK, "docs", "gurultu_filtre_auroc.csv")
+DENEYLER = [                                   # (anahtar, panel adı, klasör, auroc grubu)
+    ("ideal", "İdeal tarama (çok açılı)", "newton_scans_v1", "newton_scans_v1"),
+    ("g005", "0,5 mm gürültü", "newton_scans_v1_gurultu_0.005", "gurultu_0.005"),
+    ("g01", "1 mm gürültü", "newton_scans_v1_gurultu_0.01", "gurultu_0.01"),
+    ("g02", "2 mm gürültü", "newton_scans_v1_gurultu_0.02", "gurultu_0.02"),
+    ("tek", "Tek açı (tek kamera)", "newton_scans_v1_tek_aci", "tek_aci"),
+]
+
+
+def b64(dizi):
+    return base64.b64encode(np.ascontiguousarray(dizi).tobytes()).decode("ascii")
+
+
+def sikistir(bulut, n, rng, merkez=None, olcek=None):
+    sec = rng.choice(len(bulut), size=min(n, len(bulut)), replace=False)
+    nokta = bulut[sec]
+    if merkez is None:
+        merkez, olcek = nokta.mean(axis=0), np.abs(nokta - nokta.mean(axis=0)).max()
+    q = np.round(np.clip((nokta - merkez) / olcek, -1, 1) * 32000).astype(np.int16)   # 16 bit (6000 nokta ≈ 36 KB)
+    return q, sec, merkez, olcek
+
+
+def urun_verisi(satir, esik, rng):
+    ad = f"urun_{int(satir['urun']):02d}_{satir['kaynak']}"
+    bulut = np.load(os.path.join(TARAMA, ad + ".npy")).astype(np.float32)
+    q, sec, merkez, olcek = sikistir(bulut, NOKTA, rng)
+    deney = {}
+    for anahtar, _, klasor, _ in DENEYLER[1:]:          # aynı merkez/ölçek: koşullar birebir karşılaştırılır
+        yol = os.path.join(KOK, "data", klasor, ad + ".npy")
+        if os.path.exists(yol):
+            deney[anahtar] = b64(sikistir(np.load(yol).astype(np.float32), DENEY_NOKTA, rng, merkez, olcek)[0])
+
+    harita = None
+    yol = os.path.join(NOKTA_SKOR, ad + ".npy")
+    if os.path.exists(yol):
+        s = np.load(yol).astype(np.float32)[sec]
+        # ölçek kategori eşiğinden, ürünler arasında sabit (Hakan'ın kusur_haritasi.renklendir mantığı)
+        ust = esik.get(satir["kategori"], {}).get("ust", float(s.max()) or 1.0)
+        harita = np.clip(s / (2.0 * ust) * 255, 0, 255).astype(np.uint8)
+
+    return {
+        "urun": int(satir["urun"]), "kaynak": satir["kaynak"], "kategori": satir["kategori"],
+        "etiket": satir["etiket"], "kusur_turu": satir["kusur_turu"], "zaman": float(satir["zaman_s"]),
+        "nokta_sayisi": int(satir["nokta_sayisi"]), "dosya": satir["dosya"],
+        "skor": float(satir["skor"]), "karar": satir["karar"], "skor_kaynagi": satir["skor_kaynagi"],
+        "parti": satir["ayiklama_parti"], "bolge": satir["ayiklama_bolge"],
+        "dogru": satir["ayiklama_dogru"] == "True",
+        "vakum": float(satir["vakum_zaman_s"]) if satir["vakum_zaman_s"] else None,
+        "durus": float(satir["bant_durus_s"] or 0),
+        "p": b64(q), "h": b64(harita) if harita is not None else None, "deney": deney,
+    }
+
+
+def auroc_oku():
+    """docs/gurultu_filtre_auroc.csv -> {grup: {filtre: {kategori: [ort, std, tohum]}}}"""
+    if not os.path.exists(AUROC):
+        return {}
+    sonuc = {}
+    for r in csv.DictReader(open(AUROC, encoding="utf-8")):
+        sonuc.setdefault(r["grup"], {}).setdefault(r["filtre"], {})[r["kategori"]] = [
+            float(r["o_auroc_ort"]), float(r["o_auroc_std"]), int(r["tohum_sayisi"])]
+    return sonuc
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--kararlar", default=os.path.join(TARAMA, "kararlar.csv"))
+    ap.add_argument("--cikti", default=CIKTI)
+    a = ap.parse_args()
+
+    esik = json.load(open(ESIK, encoding="utf-8"))
+    satirlar = list(csv.DictReader(open(a.kararlar, encoding="utf-8")))
+    rng = np.random.default_rng(0)
+    urunler = [urun_verisi(s, esik, rng) for s in satirlar]
+    veri = {"urunler": urunler, "esik": esik, "harita_var": any(u["h"] for u in urunler),
+            "deneyler": [{"anahtar": d[0], "ad": d[1], "grup": d[3]} for d in DENEYLER], "auroc": auroc_oku()}
+
+    html = open(SABLON, encoding="utf-8").read().replace("/*__VERI__*/null", json.dumps(veri, ensure_ascii=False))
+    os.makedirs(os.path.dirname(a.cikti), exist_ok=True)
+    open(a.cikti, "w", encoding="utf-8").write(html)
+    print(f"{len(urunler)} ürün, kusur haritası: {'var' if veri['harita_var'] else 'yok'} -> {a.cikti} "
+          f"({os.path.getsize(a.cikti) / 1e6:.1f} MB)")
+
+
+if __name__ == "__main__":
+    main()

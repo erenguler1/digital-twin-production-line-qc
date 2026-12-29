@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalite Sorumlusu Paneli · Dijital İkiz Hat</title>
+<style>
+  :root{
+    --bg:#f3f4f6; --kart:#ffffff; --cizgi:#e2e5ea; --cizgi2:#eef0f3; --yazi:#151a22; --soluk:#586274;
+    --kabul-y:#14692a; --kalite-y:#845000; --ret-y:#ad1f1f; --dugme-ret:#c02323; --dugme-kabul:#17752d;
+    --ust:#121a26; --ust-yazi:#ffffff; --ust-soluk:#93a3b8; --ust-cizgi:#2f3d52;
+    --kabul:#1f9d3a; --kalite:#d98300; --ret:#d42a2a; --vurgu:#1d5fa8; --durus:#f2b544;
+    --kabul-a:#e5f4e9; --kalite-a:#fcefd8; --ret-a:#fbe5e5; --vurgu-a:#e7effa;
+    --sahne:#0e1520; --golge:0 1px 2px rgba(16,24,40,.05);
+  }
+  [data-tema="koyu"]{
+    --bg:#0b1018; --kart:#121a25; --cizgi:#223042; --cizgi2:#1a2534; --yazi:#e6ebf2; --soluk:#94a3b8;
+    --kabul-y:#5fd37a; --kalite-y:#f5b04a; --ret-y:#ff8585;
+    --ust:#070b11; --ust-cizgi:#223042;
+    --kabul-a:#13301d; --kalite-a:#33270f; --ret-a:#3a1717; --vurgu-a:#14263d; --sahne:#070b11; --golge:none;
+    --kabul:#3fc15c; --kalite:#f0a124; --ret:#ef5050; --vurgu:#5a9bea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--yazi)}
+  header{background:var(--ust);color:var(--ust-yazi);padding:12px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  .logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#1d5fa8,#3fc15c);display:grid;place-items:center;font-weight:800;font-size:13px}
+  header h1{font-size:17px;margin:0;font-weight:650}
+  header .alt{color:var(--ust-soluk);font-size:12.5px}
+  header .bosluk{flex:1}
+  nav{display:flex;gap:4px;background:#1c2738;padding:3px;border-radius:8px}
+  nav button{background:transparent;border:0;color:#b8c6d8;padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}
+  nav button.aktif{background:#fff;color:#121a26;font-weight:600}
+  .ust-dugme{font:inherit;font-size:13px;padding:6px 12px;border-radius:7px;border:1px solid var(--ust-cizgi);background:transparent;color:#dbe4ef;cursor:pointer}
+  main{padding:16px 24px 40px;max-width:1440px;margin:0 auto}
+  .ozet{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:14px}
+  .tile{background:var(--kart);border:1px solid var(--cizgi);border-radius:12px;padding:12px 14px;box-shadow:var(--golge);position:relative;overflow:hidden}
+  .tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--r,transparent)}
+  .tile .s{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+  .tile .e{color:var(--soluk);font-size:12px}
+  .izgara{display:grid;grid-template-columns:410px 1fr;gap:14px;align-items:start}
+  .kutu{background:var(--kart);border:1px solid var(--cizgi);border-radius:12px;box-shadow:var(--golge)}
+  .filtre{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--cizgi);flex-wrap:wrap;align-items:center}
+  .filtre button,.filtre select,select.sec{font:inherit;font-size:13px;border:1px solid var(--cizgi);background:var(--kart);color:var(--yazi);border-radius:7px;padding:4px 10px;cursor:pointer}
+  .filtre button.aktif{background:var(--yazi);color:var(--kart);border-color:var(--yazi)}
+  .liste{max-height:calc(100vh - 262px);overflow:auto}
+  .satir{display:grid;grid-template-columns:44px 30px 1fr auto;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--cizgi2);cursor:pointer}
+  .satir:hover{background:var(--vurgu-a)}
+  .satir.secili{background:var(--vurgu-a);box-shadow:inset 3px 0 0 var(--vurgu)}
+  .satir .no{color:var(--soluk);font-variant-numeric:tabular-nums;font-size:12.5px}
+  .satir .ad{font-weight:600}
+  .satir .k{color:var(--soluk);font-size:12px}
+  .cip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .cip.kabul{background:var(--kabul-a);color:var(--kabul-y)}
+  .cip.kalite_sorumlusu{background:var(--kalite-a);color:var(--kalite-y)}
+  .cip.ret{background:var(--ret-a);color:var(--ret-y)}
+  .cip.onay{background:var(--vurgu-a);color:var(--vurgu)}
+  .detay{padding:16px}
+  .ust-sat{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .ust-sat h2{margin:0;font-size:20px}
+  .govde{display:grid;grid-template-columns:minmax(330px,1fr) 360px;gap:16px}
+  .arac{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--soluk)}
+  .arac label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  .sahneler{display:grid;gap:8px}
+  .sahneler.iki{grid-template-columns:1fr 1fr}
+  .sahneler.iki .goruntu{aspect-ratio:3/4}
+  .goruntu{position:relative;background:var(--sahne);border-radius:12px;overflow:hidden;aspect-ratio:4/3}
+  .goruntu canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+  .goruntu .not{position:absolute;left:10px;bottom:8px;color:#8fa1b8;font-size:11.5px}
+  .goruntu .etk{position:absolute;left:10px;top:8px;color:#dbe4ef;font-size:12px;font-weight:600;background:rgba(0,0,0,.35);padding:2px 8px;border-radius:6px}
+  .goruntu .lejant{position:absolute;right:10px;top:10px;color:#cdd8e6;font-size:12px;display:flex;align-items:center;gap:6px}
+  .goruntu .lejant i{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#8a93a3,#f2d43a,#e0331f)}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+  dt{color:var(--soluk)} dd{margin:0;font-variant-numeric:tabular-nums}
+  .bar{position:relative;height:14px;border-radius:7px;display:flex;margin:8px 0 2px}
+  .bar span{height:100%}
+  .bar span:first-child{border-radius:7px 0 0 7px} .bar span:nth-child(3){border-radius:0 7px 7px 0}
+  .bar .isaret{position:absolute;top:-4px;width:4px;height:22px;background:var(--yazi);border-radius:2px}
+  .bar-alt{display:flex;justify-content:space-between;color:var(--soluk);font-size:11px}
+  h3{font-size:14px;margin:16px 0 8px}
+  .form label{display:block;color:var(--soluk);font-size:12px;margin:8px 0 4px}
+  .form select,.form textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--cizgi);border-radius:7px;background:var(--kart);color:var(--yazi)}
+  .form textarea{height:52px;resize:vertical}
+  .dugmeler{display:flex;gap:8px;margin-top:10px}
+  .dugmeler button{flex:1;font:inherit;font-weight:600;padding:8px;border-radius:8px;border:0;cursor:pointer;color:#fff}
+  .b-ret{background:var(--dugme-ret)} .b-geri{background:var(--dugme-kabul)}
+  .dugmeler small{display:block;font-weight:400;font-size:12px}
+  .geri-al{font:inherit;font-size:13px;border:0;background:none;color:var(--vurgu);text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
+  .ust-dugme[aria-pressed="true"]{background:#fff;color:#121a26;border-color:#fff;font-weight:600}
+  kbd{font:11px ui-monospace,monospace;border:1px solid var(--cizgi);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--soluk);background:var(--kart)}
+  .dugmeler kbd{background:transparent;color:#fff;border-color:#ffffff88}
+  .durum{margin-top:8px;font-size:13px;color:var(--vurgu)}
+  .test{margin-top:14px;padding:8px 10px;border:1px dashed var(--cizgi);border-radius:8px;color:var(--soluk);font-size:12px}
+  .ipucu{margin-top:10px;color:var(--soluk);font-size:12px}
+  .iki-kol{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .pad{padding:16px}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--cizgi2)}
+  th{color:var(--soluk);font-weight:600;font-size:12px}
+  td.sayi,th.sayi{text-align:right}
+  .gizli{display:none!important}
+  .oynat{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .oynat button{font:inherit;font-weight:600;padding:7px 16px;border-radius:8px;border:0;background:#1d5fa8;color:#fff;cursor:pointer}
+  .oynat button.ikincil{background:transparent;color:var(--yazi);border:1px solid var(--cizgi)}
+  .saat{font:600 22px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  .akis{max-height:520px;overflow:auto}
+  .olay{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:7px 4px;border-bottom:1px solid var(--cizgi2);font-size:13px}
+  .olay .t{color:var(--soluk);font-variant-numeric:tabular-nums}
+  svg text{fill:var(--yazi)}
+  svg .soluk{fill:var(--soluk)}
+  .serit{cursor:pointer}
+  .dayan-sahne{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .dayan-sahne .goruntu{aspect-ratio:3/4}
+  @media (max-width:1150px){.izgara,.govde,.iki-kol{grid-template-columns:1fr}.ozet{grid-template-columns:repeat(3,1fr)}.dayan-sahne{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">QC</div>
+  <div>
+    <h1>Kalite Sorumlusu Paneli</h1>
+    <div class="alt">Üretim Hattı Kalite Kontrolü için Dijital İkiz</div>
+  </div>
+  <div class="bosluk"></div>
+  <nav id="nav">
+    <button data-s="urun" class="aktif">Ürünler</button>
+    <button data-s="hat">Hat zaman çizelgesi</button>
+    <button data-s="dayan">Dayanıklılık</button>
+    <button data-s="rapor">Vardiya raporu</button>
+  </nav>
+  <button class="ust-dugme" id="test" aria-pressed="false" title="Ürünlerin gerçek etiketini ve veri seti adını göster">Test modu: kapalı</button>
+  <button class="ust-dugme" id="tema" title="Tema değiştir">◐ Tema</button>
+  <button class="ust-dugme" id="indir" title="Kalite sorumlusu doğrulamalarını CSV olarak indir">CSV indir</button>
+</header>
+
+<main>
+  <section class="ozet" id="ozet"></section>
+
+  <section id="s-urun" class="izgara">
+    <div class="kutu">
+      <div class="filtre" id="filtre">
+        <button data-f="hepsi" class="aktif">Tümü</button>
+        <button data-f="kalite_sorumlusu">Kalite sorumlusu</button>
+        <button data-f="ret">Ret</button>
+        <button data-f="kabul">Kabul</button>
+        <select id="kat"><option value="">Tüm kategoriler</option></select>
+      </div>
+      <div class="liste" id="liste"></div>
+    </div>
+    <div class="kutu detay" id="detay"></div>
+  </section>
+
+  <section id="s-hat" class="gizli">
+    <div class="iki-kol" style="grid-template-columns:1fr 380px">
+      <div class="kutu pad">
+        <div class="oynat">
+          <button id="oyna">▶ Oynat</button>
+          <button id="sifirla" class="ikincil">↺ Başa sar</button>
+          <select class="sec" id="hiz"><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option></select>
+          <div style="flex:1"></div>
+          <div><div id="saat-ad" style="color:var(--soluk);font-size:12px;text-align:right">İstasyon 1 · tarama</div><div class="saat" id="saat">0,00 s</div></div>
+        </div>
+        <div id="cizelge"></div>
+        <div class="ipucu">İki istasyon ayrı simülasyonlarda çalıştığı için her şeridin kendi saati vardır. Oynat önce tarama hattını (İstasyon 1), sonra robot istasyonunu (İstasyon 2) oynatır. Bir ürüne tıklayınca ayrıntısı açılır. <kbd>Boşluk</kbd> oynat/duraklat.</div>
+      </div>
+      <div class="kutu pad">
+        <h3 style="margin-top:0">Canlı akış</h3>
+        <div class="akis" id="akis"><div style="color:var(--soluk)">Oynat'a basınca olaylar burada görünür.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-dayan" class="gizli">
+    <div class="kutu pad" style="margin-bottom:14px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <h3 style="margin:0">Aynı ürün, beş tarama koşulu</h3>
+        <select class="sec" id="dayan-urun"></select>
+        <span style="color:var(--soluk);font-size:12.5px">Görüntüler birlikte döner. Gürültü, birim küreye normalize ölçekte eklenmiştir.</span>
+      </div>
+      <div class="dayan-sahne" id="dayan-sahne" style="margin-top:12px"></div>
+    </div>
+    <div class="iki-kol">
+      <div class="kutu pad"><h3 style="margin-top:0">Model başarısı (dört kategorinin ortalama O-AUROC değeri)</h3><div id="dayan-grafik"></div><div class="ipucu" id="dayan-olcum"></div></div>
+      <div class="kutu pad"><h3 style="margin-top:0">Kategori bazında</h3>
+        <select class="sec" id="dayan-filtre"><option value="filtre_yok">Filtresiz</option><option value="filtre_duzlem_64">Düzlem filtresi (64)</option></select>
+        <div id="dayan-tablo" style="margin-top:8px"></div>
+        <div class="ipucu" id="dayan-sonuc"></div></div>
+    </div>
+  </section>
+
+  <section id="s-rapor" class="iki-kol gizli"></section>
+</main>
+
+<script>
+const VERI = /*__VERI__*/null;
+const AD = {kabul:"Kabul", kalite_sorumlusu:"Kalite sorumlusu", ret:"Ret"};
+const KAT = {bottle0:"Şişe", jar0:"Kavanoz", cup0:"Kupa", bowl0:"Kase"};
+const TUR = {"":"— Seçiniz —", bulge:"Çıkıntı (bulge)", concavity:"Çukur (concavity)", scratch:"Çizik (scratch)", diger:"Diğer"};
+const ANAHTAR = "qc_dogrulama_v1";
+const RENK = {kabul:"var(--kabul)", kalite_sorumlusu:"var(--kalite)", ret:"var(--ret)"};          // nokta, çizgi
+const RENK_Y = {kabul:"var(--kabul-y)", kalite_sorumlusu:"var(--kalite-y)", ret:"var(--ret-y)"};   // yazı (kontrast ≥ 4,5)
+const sayi = (x, b=2) => x.toLocaleString("tr-TR", {minimumFractionDigits:b, maximumFractionDigits:b});
+const bilimsel = x => x.toExponential(2).replace(".", ",");
+const no2 = n => "#" + String(n).padStart(2, "0");
+const $ = id => document.getElementById(id);
+const U = VERI.urunler;
+const HEDEF = 0.8;                                  // O-AUROC hedefi (analiz raporu)
+
+// ---- test modu: kapalıyken gerçek etiket ve onu ele veren veri seti adı gösterilmez ----
+let testModu = false;
+const ad = u => testModu ? `${KAT[u.kategori]} · ${u.kaynak}` : `${KAT[u.kategori]} ${no2(u.urun)}`;
+const ipucu = u => testModu ? `${no2(u.urun)} ${u.kaynak}` : ad(u);
+$("test").onclick = () => {
+  testModu = !testModu;
+  $("test").setAttribute("aria-pressed", testModu); $("test").textContent = "Test modu: " + (testModu ? "açık" : "kapalı");
+  dayanSecenek(); sekme(aktifSekme);
+};
+
+// ---- kalıcı tercihler ----
+let kayit = {};
+try { kayit = JSON.parse(localStorage.getItem(ANAHTAR) || "{}"); } catch (e) { kayit = {}; }
+function kaydet(){ try { localStorage.setItem(ANAHTAR, JSON.stringify(kayit)); } catch (e) {} }
+function temaUygula(t){ document.documentElement.dataset.tema = t; try { localStorage.setItem("qc_tema", t); } catch (e) {} }
+let ilkTema = "acik"; try { ilkTema = localStorage.getItem("qc_tema") || "acik"; } catch (e) {}
+temaUygula(ilkTema);
+$("tema").onclick = () => { temaUygula(document.documentElement.dataset.tema === "koyu" ? "acik" : "koyu"); if (aktifSekme !== "urun") sekme(aktifSekme); };
+
+// ---- veri çözümü ----
+function bayt(b64){ const s = atob(b64), u = new Uint8Array(s.length); for (let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
+function noktalar(u, kosul){
+  u._c = u._c || {};
+  if (!(kosul in u._c)) {
+    const kaynak = kosul === "ideal" ? u.p : u.deney[kosul];
+    u._c[kosul] = kaynak ? new Int16Array(bayt(kaynak).buffer) : null;
+  }
+  return u._c[kosul];
+}
+function harita(u){ if (u.h && !u._h) u._h = bayt(u.h); return u._h || null; }
+function referans(u){   // altın örnek: aynı kategorideki en düşük skorlu sağlam ürün
+  return U.filter(x => x.kategori === u.kategori && x.etiket === "saglam" && x.urun !== u.urun).sort((a, b) => a.skor - b.skor)[0];
+}
+
+// ---- 3B görüntüleyici: ortak açı, birden çok tuval ----
+const G3 = {aci:0.6, egim:0.32, surukle:null, liste:[]};
+function renkY(z){ const t = (z+1)/2; return [118+t*92, 148+t*82, 188+t*58]; }
+function renkH(v){ const t = v/255; if (t < .5){ const a=t/.5; return [138+a*104, 147+a*65, 163-a*105]; }
+  const a=(t-.5)/.5; return [242-a*18, 212-a*161, 58-a*27]; }
+function sahne(cv, P, H){
+  const n = P.length / 3, xs = new Float32Array(n), ys = new Float32Array(n), zs = new Float32Array(n);
+  const sira = new Uint32Array(n).map((_, i) => i);
+  const g = {cv, ciz(){
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (!r.width) return;
+    if (cv.width !== Math.round(r.width*dpr)) { cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
+    const ctx = cv.getContext("2d"), ca = Math.cos(G3.aci), sa = Math.sin(G3.aci), ce = Math.cos(G3.egim), se = Math.sin(G3.egim);
+    const s = Math.min(cv.width, cv.height) * 0.42, cx = cv.width/2, cy = cv.height/2;
+    for (let i = 0; i < n; i++){
+      const x = P[3*i]/32000, y = P[3*i+1]/32000, z = P[3*i+2]/32000;
+      const x1 = x*ca - y*sa, y1 = x*sa + y*ca, y2 = y1*ce - z*se, z2 = y1*se + z*ce;
+      xs[i] = cx + x1*s; ys[i] = cy - z2*s; zs[i] = y2;
+    }
+    sira.sort((a, b) => zs[b] - zs[a]);
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--sahne"); ctx.fillRect(0, 0, cv.width, cv.height);
+    const boy = Math.max(1.6, 2.1 * dpr * (n < 4000 ? 1.25 : 1));
+    for (let k = 0; k < n; k++){
+      const i = sira[k], c = H ? renkH(H[i]) : renkY(P[3*i+2]/32000), d = 0.62 + 0.38 * (1 - (zs[i]+1)/2);
+      ctx.fillStyle = `rgb(${c[0]*d|0},${c[1]*d|0},${c[2]*d|0})`;
+      ctx.fillRect(xs[i]-boy/2, ys[i]-boy/2, boy, boy);
+    }
+  }};
+  cv.onpointerdown = e => { G3.surukle = {x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; };
+  cv.onpointermove = e => { if (!G3.surukle) return; G3.aci += (e.clientX - G3.surukle.x) * 0.01;
+    G3.egim = Math.max(-1.2, Math.min(1.2, G3.egim + (e.clientY - G3.surukle.y) * 0.01)); G3.surukle = {x:e.clientX, y:e.clientY}; };
+  cv.onpointerup = () => { G3.surukle = null; cv.style.cursor = "grab"; };
+  return g;
+}
+(function dongu(){
+  if (!G3.surukle) G3.aci += 0.004;
+  G3.liste = G3.liste.filter(g => g.cv.isConnected);
+  G3.liste.forEach(g => g.ciz());
+  requestAnimationFrame(dongu);
+})();
+
+// ---- küçük resim (liste) ----
+const kucukler = {};
+function kucukResim(u){
+  if (kucukler[u.urun]) return kucukler[u.urun];
+  const c = document.createElement("canvas"), s = 88; c.width = c.height = s;
+  const ctx = c.getContext("2d"), P = noktalar(u, "ideal"), n = P.length/3;
+  ctx.fillStyle = "#0e1520"; ctx.fillRect(0, 0, s, s);
+  const ca = Math.cos(0.6), sa = Math.sin(0.6);
+  ctx.fillStyle = {kabul:"#46c463", kalite_sorumlusu:"#f0a124", ret:"#ef5555"}[u.karar]; ctx.globalAlpha = 0.55;
+  for (let i = 0; i < n; i += 2){ const x = P[3*i]/32000, y = P[3*i+1]/32000, z = P[3*i+2]/32000;
+    ctx.fillRect(s/2 + (x*ca - y*sa)*s*0.42, s/2 - z*s*0.42, 1.3, 1.3); }
+  return (kucukler[u.urun] = c.toDataURL());
+}
+
+// ---- özet ----
+// oynatma: {robot: o ana kadar robotun ayıkladığı ürün sayısı}; verilmezse vardiyanın tamamı
+function ozet(gorunen, oynatma){
+  const A = gorunen || U, n = A.length, c = k => A.filter(u => u.karar === k).length;
+  const bekleyen = A.filter(u => u.karar !== "kabul" && !kayit[u.urun]).length;
+  const t = [[n, "Taranan ürün", "var(--vurgu)"], [c("kabul"), "Kabul", "var(--kabul)"], [c("kalite_sorumlusu"), "Kalite sorumlusuna", "var(--kalite)"],
+    [c("ret"), "Ret", "var(--ret)"], [bekleyen, "Doğrulama bekleyen", "var(--vurgu)"], oynatma ? [`${oynatma.robot}/${U.filter(u => u.vakum).length}`, "Robotun ayıkladığı", "var(--kabul)"]
+            : [`${A.filter(u => u.dogru).length}/${n}`, "Karara uygun ayıklama", "var(--kabul)"]];
+  $("ozet").innerHTML = t.map(x => `<div class="tile" style="--r:${x[2]}"><div class="s">${x[0]}</div><div class="e">${x[1]}</div></div>`).join("");
+}
+
+// ---- liste ----
+const taslak = {};
+let filtre = "hepsi", kat = "", secili = null, kosul = "ideal", karsilastir = false;
+Object.keys(KAT).forEach(k => $("kat").insertAdjacentHTML("beforeend", `<option value="${k}">${KAT[k]}</option>`));
+function filtreUygula(){
+  const L = gorunenler();
+  if (L.some(u => u.urun === secili)) { liste(); return; }
+  if (L.length) { goster(L[0].urun); return; }
+  secili = null; liste(); $("detay").innerHTML = `<div style="color:var(--soluk)">Bu filtreye uyan ürün yok.</div>`;
+}
+$("kat").onchange = e => { kat = e.target.value; e.target.blur(); filtreUygula(); };
+document.querySelectorAll("#filtre button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#filtre button").forEach(x => x.classList.remove("aktif"));
+  b.classList.add("aktif"); filtre = b.dataset.f; filtreUygula();
+});
+const gorunenler = () => U.filter(u => (filtre === "hepsi" || u.karar === filtre) && (!kat || u.kategori === kat));
+function liste(){
+  $("liste").innerHTML = gorunenler().map(u => {
+    const d = kayit[u.urun];
+    return `<div class="satir ${secili===u.urun?"secili":""}" data-u="${u.urun}">
+      <img src="${kucukResim(u)}" width="44" height="44" style="border-radius:7px" alt="">
+      <div class="no">${no2(u.urun)}</div>
+      <div><div class="ad">${testModu ? ad(u) : KAT[u.kategori]}</div>
+        <div class="k">skor ${bilimsel(u.skor)} · t = ${sayi(u.zaman)} s${d ? ` · <b style="color:var(--vurgu)">${d.karar === "kusurlu" ? "doğrulandı" : "yanlış alarm"}</b>` : ""}</div></div>
+      <span class="cip ${u.karar}">${AD[u.karar]}</span></div>`;
+  }).join("") || `<div style="padding:16px;color:var(--soluk)">Bu filtrede ürün yok.</div>`;
+  document.querySelectorAll(".satir").forEach(s => s.onclick = () => goster(+s.dataset.u));
+  const sec = document.querySelector(".satir.secili"); if (sec) sec.scrollIntoView({block:"nearest"});
+}
+
+// ---- skor çubuğu ----
+function cubuk(u){
+  const e = VERI.esik[u.kategori];
+  if (!e) return `<div class="k">Bu kategori için eşik tanımlı değil → kalite sorumlusu.</div>`;
+  const ust = Math.max(e.ust * 2, u.skor * 1.1), p = x => 100 * x / ust;
+  return `<div class="bar"><span style="width:${p(e.alt)}%;background:var(--kabul-a)"></span>
+      <span style="width:${p(e.ust)-p(e.alt)}%;background:var(--kalite-a)"></span><span style="flex:1;background:var(--ret-a)"></span>
+      <div class="isaret" style="left:calc(${Math.min(p(u.skor),99.3)}% - 2px)"></div></div>
+    <div class="bar-alt"><span>0</span><span style="color:var(--kabul-y)">alt ${bilimsel(e.alt)}</span><span style="color:var(--ret-y)">üst ${bilimsel(e.ust)}</span><span>${bilimsel(ust)}</span></div>`;
+}
+
+// ---- detay ----
+function goster(no){
+  secili = no; liste();
+  const u = U.find(x => x.urun === no), d = kayit[no] || {}, bekliyor = u.karar !== "kabul", ref = referans(u);
+  const kos = VERI.deneyler.filter(x => x.anahtar === "ideal" || u.deney[x.anahtar]);
+  if (!kos.some(x => x.anahtar === kosul)) kosul = "ideal";
+  $("detay").innerHTML = `
+    <div class="ust-sat"><h2>Ürün ${no2(u.urun)} · ${KAT[u.kategori]}</h2>
+      <span class="cip ${u.karar}">${AD[u.karar]}</span>${d.karar ? `<span class="cip onay">Kalite sorumlusu: ${d.karar === "kusurlu" ? "kusurlu" : "yanlış alarm"}</span>` : ""}</div>
+    <div class="govde">
+      <div>
+        <div class="arac">
+          <span>Tarama koşulu</span>
+          <select class="sec" id="kosul">${kos.map(x => `<option value="${x.anahtar}" ${x.anahtar===kosul?"selected":""}>${x.ad}</option>`).join("")}</select>
+          ${ref ? `<label><input type="checkbox" id="kars" ${karsilastir?"checked":""}> Sağlam referansla karşılaştır <kbd>R</kbd></label>` : ""}
+        </div>
+        <div class="sahneler ${karsilastir && ref ? "iki" : ""}">
+          <div class="goruntu"><canvas id="cv1"></canvas><div class="etk">Bu ürün${testModu ? " · " + u.kaynak : ""}</div>
+            ${harita(u) && kosul === "ideal" ? `<div class="lejant">düşük <i></i> yüksek sapma</div>` : ""}
+            <div class="not">Sürükleyerek döndür · ${kosul === "ideal" ? "6.000" : "3.000"} nokta</div></div>
+          ${karsilastir && ref ? `<div class="goruntu"><canvas id="cv2"></canvas><div class="etk">Sağlam referans${testModu ? " · " + ref.kaynak : ""}</div></div>` : ""}
+        </div>
+        <h3>Kusurun yeri</h3>
+        <div style="color:var(--soluk);font-size:13px">${harita(u)
+          ? "Modelin nokta bazlı sapması renkle gösteriliyor: sarı-kırmızı bölgeler kusurlu olma ihtimali yüksek yerler."
+          : "Nokta bazlı kusur haritası bu taramada yok; model çıktısı eklenince otomatik boyanır. Kusuru gözle aramak için sağlam referansla karşılaştırma kullanılabilir."}</div>
+      </div>
+      <div>
+        <dl>
+          <dt>Anomali skoru</dt><dd><b>${bilimsel(u.skor)}</b></dd>
+          <dt>Sistem kararı</dt><dd style="color:${RENK_Y[u.karar]};font-weight:600">${AD[u.karar]}</dd>
+        </dl>
+        ${cubuk(u)}
+        ${bekliyor ? `
+        <h3>Doğrulama</h3>
+        <div class="form">
+          <label for="tur" style="margin-top:0">Kusur türü</label>
+          <select id="tur">${Object.keys(TUR).map(k => `<option value="${k}">${TUR[k]}</option>`).join("")}</select>
+          <label for="not">Not</label>
+          <textarea id="not" placeholder="İsteğe bağlı"></textarea>
+          <div class="dugmeler">
+            <button class="b-ret" id="b-kusurlu">Kusurlu <kbd>K</kbd><small>ıskartaya gider</small></button>
+            <button class="b-geri" id="b-alarm">Yanlış alarm <kbd>Y</kbd><small>banda döner</small></button>
+          </div>
+          <div class="durum" id="durum" role="status">${d.karar ? `Kaydedildi: ${d.karar === "kusurlu" ? "kusurlu" : "yanlış alarm"} · ${d.zaman}<button class="geri-al" id="b-geri-al">Geri al</button>` : "Bu ürün kalite sorumlusunun onayını bekliyor."}</div>
+        </div>` : `<div class="test" style="border-style:solid">Kabul edilen ürün bant çıkışına gitti; doğrulama gerekmiyor.</div>`}
+        <h3>Hat bilgisi</h3>
+        <dl>
+          <dt>Tarama zamanı</dt><dd>t = ${sayi(u.zaman)} s (İstasyon 1)</dd>
+          <dt>Ayıklama</dt><dd>${u.bolge}${u.vakum ? ` · vakum t = ${sayi(u.vakum)} s` : ""}</dd>
+          <dt>Bant duruşu</dt><dd>${sayi(u.durus, 1)} s</dd>
+          <dt>Skor kaynağı</dt><dd>${u.skor_kaynagi}</dd>
+          ${testModu ? `<dt>Tarama dosyası</dt><dd>${u.dosya.split("/").pop()}</dd>` : ""}
+        </dl>
+        ${testModu ? `<div class="test">Simülasyon test etiketi: <b>${u.etiket === "kusurlu" ? "kusurlu" : "sağlam"}</b>${u.kusur_turu !== "yok" ? " · " + u.kusur_turu : ""}
+          · ${u.dogru ? "karara uygun bölgeye ayıklandı ✓" : "karara uymayan bölgeye gitti ✗"}</div>` : ""}
+        <div class="ipucu">Kısayollar: <kbd>↑</kbd> <kbd>↓</kbd> ürünler arası · <kbd>K</kbd> kusurlu · <kbd>Y</kbd> yanlış alarm · <kbd>R</kbd> referans</div>
+      </div>
+    </div>`;
+  $("kosul").onchange = e => { kosul = e.target.value; e.target.blur(); goster(no); };
+  if ($("kars")) $("kars").onchange = e => { karsilastir = e.target.checked; e.target.blur(); goster(no); };
+  if (bekliyor) {
+    // yarım kalan giriş (taslak) ürün başına tutulur; görünüm değişince silinmez
+    const f = taslak[no] || {tur: d.karar === "kusurlu" ? d.tur : "", not: d.not || ""};
+    $("tur").value = f.tur; $("not").value = f.not;
+    const sakla = () => taslak[no] = {tur: $("tur").value, not: $("not").value};
+    $("not").oninput = sakla;
+    $("tur").onchange = e => { sakla(); e.target.blur(); };        // odak kalkınca K / Y / ok tuşları çalışır
+    if ($("b-geri-al")) $("b-geri-al").onclick = () => { sakla(); delete kayit[no]; kaydet(); ozet(); goster(no); };
+    $("b-kusurlu").onclick = () => isle(no, "kusurlu"); $("b-alarm").onclick = () => isle(no, "yanlis_alarm");
+  }
+  const s = [sahne($("cv1"), noktalar(u, kosul), kosul === "ideal" ? harita(u) : null)];
+  if ($("cv2")) s.push(sahne($("cv2"), noktalar(ref, kosul) || noktalar(ref, "ideal"), null));
+  G3.liste = s;
+}
+function isle(no, karar){
+  const u = U.find(x => x.urun === no); if (u.karar === "kabul") return;
+  const tur = karar === "yanlis_alarm" ? "yok" : $("tur").value;
+  if (!tur) { $("durum").textContent = "Kusurlu olarak işaretlemek için önce kusur türünü seçin."; $("tur").focus(); return; }
+  kayit[no] = {karar, tur, not: $("not").value, zaman: new Date().toLocaleString("tr-TR")};
+  delete taslak[no]; kaydet(); ozet(); goster(no);
+}
+
+// ---- klavye ----
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && !e.key.startsWith("Arrow")) return;   // Ctrl/Cmd kısayolları tarayıcınındır
+  if (["TEXTAREA", "SELECT", "INPUT"].includes(document.activeElement.tagName)) return;
+  if (aktifSekme === "hat" && e.key === " ") { e.preventDefault(); oynatDegistir(); return; }
+  if (aktifSekme !== "urun") return;
+  const L = gorunenler(), i = L.findIndex(u => u.urun === secili);
+  if (e.key === "ArrowDown" && i < L.length - 1) { e.preventDefault(); goster(L[i+1].urun); }
+  else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); goster(L[i-1].urun); }
+  else if (e.key.toLowerCase() === "k" && $("b-kusurlu")) isle(secili, "kusurlu");
+  else if (e.key.toLowerCase() === "y" && $("b-alarm")) isle(secili, "yanlis_alarm");
+  else if (e.key.toLowerCase() === "r" && $("kars")) { karsilastir = !karsilastir; goster(secili); }
+});
+
+// ---- hat zaman çizelgesi ----
+const T1 = Math.ceil(Math.max(...U.map(u => u.zaman)) + 1.5), T2 = Math.ceil(Math.max(...U.map(u => u.vakum || 0)) + 2);
+const CW = 900, CL = 150, CG = CW - CL - 20;
+let oyun = {faz:1, t:0, calisiyor:false, son:null, basladi:false};
+function cizelge(){
+  const x1 = t => CL + CG*t/T1, x2 = t => CL + CG*t/T2;
+  let s = `<svg viewBox="0 0 ${CW} 300" width="100%" style="font-size:12px">`;
+  const eksen = (y, T, x) => { let a = `<line x1="${CL}" x2="${CL+CG}" y1="${y}" y2="${y}" stroke="var(--cizgi)"/>`;
+    const adim = T > 60 ? 20 : 5; for (let t = 0; t <= T; t += adim) a += `<line x1="${x(t)}" x2="${x(t)}" y1="${y}" y2="${y+4}" stroke="var(--cizgi)"/><text x="${x(t)}" y="${y+16}" text-anchor="middle" class="soluk">${t} s</text>`;
+    return a; };
+  s += `<text x="0" y="44" font-weight="600">İstasyon 1</text><text x="0" y="60" class="soluk">tarama + karar</text>` + eksen(72, T1, x1);
+  U.forEach(u => { s += `<g class="serit" data-u="${u.urun}"><circle class="ev1" data-t="${u.zaman}" cx="${x1(u.zaman)}" cy="${u.karar === "ret" ? 34 : u.karar === "kabul" ? 58 : 46}" r="6.5" fill="${RENK[u.karar]}" opacity=".15"><title>${ipucu(u)} · ${AD[u.karar]} · skor ${bilimsel(u.skor)}</title></circle></g>`; });
+  s += `<line id="imlec1" x1="${CL}" x2="${CL}" y1="24" y2="74" stroke="var(--vurgu)" stroke-width="2"/>`;
+  s += `<text x="0" y="150" font-weight="600">İstasyon 2</text><text x="0" y="166" class="soluk">robot ayıklama</text>
+        <text x="0" y="213" class="soluk">bant duruşu</text>` + eksen(236, T2, x2);
+  U.filter(u => u.vakum).forEach(u => {
+    s += `<g class="serit ev2" data-u="${u.urun}" data-t="${u.vakum}" opacity=".15">
+      <rect x="${x2(Math.max(0, u.vakum - u.durus))}" y="202" width="${Math.max(2, x2(u.durus) - CL)}" height="16" rx="3" fill="var(--durus)"><title>Bant ${sayi(u.durus,1)} s durdu (robot ürünü alana kadar, yaklaşık)</title></rect>
+      <line x1="${x2(u.vakum)}" x2="${x2(u.vakum)}" y1="${u.karar === "ret" ? 140 : 162}" y2="218" stroke="${RENK[u.karar]}" stroke-width="1.5"/>
+      <circle cx="${x2(u.vakum)}" cy="${u.karar === "ret" ? 140 : 162}" r="6.5" fill="${RENK[u.karar]}"><title>${ipucu(u)} · vakum t = ${sayi(u.vakum)} s → ${u.bolge}</title></circle></g>`; });
+  s += `<line id="imlec2" x1="${CL}" x2="${CL}" y1="126" y2="238" stroke="var(--vurgu)" stroke-width="2"/>`;
+  s += `<g><circle cx="${CL}" cy="282" r="5" fill="var(--kabul)"/><text x="${CL+9}" y="286">kabul</text>
+    <circle cx="${CL+64}" cy="282" r="5" fill="var(--kalite)"/><text x="${CL+73}" y="286">kalite sorumlusu → kalite bölgesi</text>
+    <circle cx="${CL+282}" cy="282" r="5" fill="var(--ret)"/><text x="${CL+291}" y="286">ret → ret bölgesi</text>
+    <rect x="${CL+388}" y="276" width="18" height="11" rx="2" fill="var(--durus)"/><text x="${CL+412}" y="286">bant duruşu</text>
+    <text x="${CL+CG}" y="286" text-anchor="end" class="soluk">${U.filter(u => !u.vakum).length} kabul ürünü robota uğramaz</text></g></svg>`;
+  $("cizelge").innerHTML = s;
+  document.querySelectorAll("#cizelge .serit").forEach(g => g.onclick = () => { sekme("urun"); goster(+g.dataset.u); });
+  oynatGuncelle();
+}
+function oynatGuncelle(){
+  if (!$("imlec1")) return;
+  const {faz, t} = oyun, t1 = faz === 1 ? t : T1, t2 = faz === 2 ? t : (faz > 2 ? T2 : 0);
+  const bitti = !oyun.basladi;                   // hiç oynatılmadıysa her şeyi göster
+  const g1 = bitti ? T1 : t1, g2 = bitti ? T2 : t2;
+  [["imlec1", CL + CG*g1/T1], ["imlec2", CL + CG*g2/T2]].forEach(([id, x]) => { $(id).setAttribute("x1", x); $(id).setAttribute("x2", x); });
+  document.querySelectorAll(".ev1").forEach(c => c.setAttribute("opacity", +c.dataset.t <= g1 ? 1 : .15));
+  document.querySelectorAll(".ev2").forEach(c => c.setAttribute("opacity", +c.dataset.t <= g2 ? 1 : .15));
+  $("saat-ad").textContent = faz === 1 ? "İstasyon 1 · tarama" : "İstasyon 2 · robot ayıklama";
+  $("saat").textContent = sayi(faz === 1 ? g1 : g2) + " s";
+  if (bitti) return;
+  if (faz > 2) ozet(); else ozet(U.filter(u => u.zaman <= t1), {robot: U.filter(u => u.vakum && u.vakum <= t2).length});
+  const olaylar = [];
+  U.forEach(u => {
+    if (u.zaman <= t1) olaylar.push({t:u.zaman, ist:1, h:`<b>${no2(u.urun)}</b> ${KAT[u.kategori]} tarandı → <span class="cip ${u.karar}">${AD[u.karar]}</span> <span style="color:var(--soluk)">skor ${bilimsel(u.skor)}</span>`});
+    if (u.vakum && u.vakum <= t2) olaylar.push({t:u.vakum, ist:2, h:`Robot <b>${no2(u.urun)}</b>'i vakumla aldı → <b style="color:${RENK_Y[u.karar]}">${u.bolge}</b> <span style="color:var(--soluk)">(bant ${sayi(u.durus,1)} s durdu)</span>`});
+  });
+  olaylar.sort((a, b) => b.ist - a.ist || b.t - a.t);
+  $("akis").innerHTML = olaylar.length ? olaylar.slice(0, 40).map(o => `<div class="olay"><div class="t">İst. ${o.ist} · ${sayi(o.t)} s</div><div>${o.h}</div></div>`).join("")
+    : `<div style="color:var(--soluk)">İlk ürün tarama kapısına geliyor…</div>`;
+}
+function oynatDegistir(){
+  if (!oyun.calisiyor && (oyun.faz > 2 || !oyun.basladi)) oyun = {faz:1, t:0, calisiyor:false, son:null, basladi:true};
+  oyun.calisiyor = !oyun.calisiyor; oyun.son = null;
+  $("oyna").textContent = oyun.calisiyor ? "❚❚ Duraklat" : "▶ Devam";
+  if (oyun.calisiyor) requestAnimationFrame(adim);
+}
+function adim(ts){
+  if (!oyun.calisiyor) return;
+  if (oyun.son !== null) {
+    oyun.t += (ts - oyun.son) / 1000 * (+$("hiz").value) * (oyun.faz === 2 ? 2 : 1);   // İst. 2 uzun: iki kat hızlı
+    if (oyun.t >= (oyun.faz === 1 ? T1 : T2)) {
+      if (oyun.faz === 1) { oyun.faz = 2; oyun.t = 0; }
+      else { oyun.faz = 3; oyun.t = T2; oyun.calisiyor = false; $("oyna").textContent = "▶ Tekrar oynat"; }
+    }
+  }
+  oyun.son = ts; oynatGuncelle();
+  if (oyun.calisiyor) requestAnimationFrame(adim);
+}
+$("oyna").onclick = oynatDegistir;
+$("sifirla").onclick = () => { oyun = {faz:1, t:0, calisiyor:false, son:null, basladi:true}; $("oyna").textContent = "▶ Oynat"; oynatGuncelle(); };
+
+// ---- dayanıklılık ----
+function dayanSahne(){
+  const u = U.find(x => x.urun === +$("dayan-urun").value);
+  $("dayan-sahne").innerHTML = VERI.deneyler.map(d => `<div class="goruntu"><canvas id="d-${d.anahtar}"></canvas><div class="etk">${d.ad}</div></div>`).join("");
+  G3.liste = VERI.deneyler.filter(d => noktalar(u, d.anahtar)).map(d => sahne($("d-" + d.anahtar), noktalar(u, d.anahtar), null));
+}
+function dayanGrafik(){
+  const A = VERI.auroc, D = VERI.deneyler, W = 620, H = 280, L = 44, B = 44, y = v => 20 + (H - B - 20) * (1 - (v - 0.3) / 0.7);
+  const gw = (W - L - 10) / D.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="font-size:12px">`;
+  [0.4, 0.6, 0.8, 1.0].forEach(v => s += `<line x1="${L}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--cizgi2)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" class="soluk">${sayi(v,1)}</text>`);
+  s += `<line x1="${L}" x2="${W-10}" y1="${y(0.8)}" y2="${y(0.8)}" stroke="var(--kabul)" stroke-dasharray="4 4"/>`;
+  s += `<line x1="${L}" x2="${W-10}" y1="${y(0.5)}" y2="${y(0.5)}" stroke="var(--ret)" stroke-dasharray="2 4" opacity=".7"/>`;
+  D.forEach((d, i) => {
+    const g = A[d.grup] || {}, cx = L + gw*i + gw/2;
+    [["filtre_yok", "#8796ab", -1], ["filtre_duzlem_64", "var(--vurgu)", 1]].forEach(([f, renk, yon]) => {
+      const v = (g[f] || {}).ortalama; if (!v) return;
+      const x = cx + yon*14 - 12;
+      s += `<rect x="${x}" y="${y(v[0])}" width="24" height="${y(0.3)-y(v[0])}" rx="3" fill="${renk}"><title>${d.ad} · ${f === "filtre_yok" ? "filtresiz" : "düzlem filtresi"}: ${sayi(v[0],3)} ± ${sayi(v[1],3)}</title></rect>`;
+      if (v[1] > 0) s += `<line x1="${x+12}" x2="${x+12}" y1="${y(Math.min(1,v[0]+v[1]))}" y2="${y(v[0]-v[1])}" stroke="var(--yazi)" opacity=".5"/>`;
+      s += `<text x="${x+12}" y="${y(Math.min(1, v[0]+v[1]))-5}" text-anchor="middle" font-size="10.5">${sayi(v[0],2)}</text>`;
+    });
+    s += `<text x="${cx}" y="${H-B+18}" text-anchor="middle">${d.ad.replace(" (çok açılı)", "").replace(" (tek kamera)", "")}</text>`;
+  });
+  s += `<rect x="${L}" y="${H-13}" width="11" height="11" rx="2" fill="#8796ab"/><text x="${L+16}" y="${H-4}">filtresiz</text>
+    <rect x="${L+80}" y="${H-13}" width="11" height="11" rx="2" fill="var(--vurgu)"/><text x="${L+96}" y="${H-4}">düzlem filtresi (64)</text>
+    <line x1="${L+250}" x2="${L+272}" y1="${H-8}" y2="${H-8}" stroke="var(--kabul)" stroke-dasharray="4 4"/><text x="${L+278}" y="${H-4}">hedef 0,80</text>
+    <line x1="${L+360}" x2="${L+382}" y1="${H-8}" y2="${H-8}" stroke="var(--ret)" stroke-dasharray="2 4"/><text x="${L+388}" y="${H-4}">rastgele 0,50</text>
+    <text x="${W-10}" y="${H-4}" text-anchor="end" class="soluk">ince çizgi: ± std</text></svg>`;
+  $("dayan-grafik").innerHTML = s;
+}
+function dayanTablo(){
+  const f = $("dayan-filtre").value, A = VERI.auroc;
+  const hucre = v => { if (!v) return `<td class="sayi">–</td>`; const r = v[0] >= HEDEF ? "var(--kabul-y)" : v[0] >= 0.6 ? "var(--kalite-y)" : "var(--ret-y)";
+    return `<td class="sayi" style="color:${r};font-weight:600">${sayi(v[0],2)}</td>`; };
+  $("dayan-tablo").innerHTML = `<table><tr><th>Koşul</th>${Object.keys(KAT).map(k => `<th class="sayi">${KAT[k]}</th>`).join("")}<th class="sayi">Ort.</th></tr>
+    ${VERI.deneyler.map(d => { const g = (A[d.grup] || {})[f] || {};
+      return `<tr><td>${d.ad}</td>${Object.keys(KAT).map(k => hucre(g[k])).join("")}${hucre(g.ortalama)}</tr>`; }).join("")}</table>`;
+  const D = VERI.deneyler.map(d => ({ad: d.ad.replace(/ \(.*/, ""), g: (A[d.grup] || {})[f] || {}})).filter(d => d.g.ortalama);
+  const ustte = D.filter(d => d.g.ortalama[0] >= HEDEF), altta = D.filter(d => d.g.ortalama[0] < HEDEF);
+  const zayif = ustte.map(d => [d.ad, Object.keys(KAT).filter(k => d.g[k] && d.g[k][0] < HEDEF).map(k => `${KAT[k].toLocaleLowerCase("tr")} ${sayi(d.g[k][0])}`)]).filter(x => x[1].length);
+  $("dayan-sonuc").innerHTML = `<b>Ortalama hedefi (${sayi(HEDEF)}) tutan:</b> ${ustte.map(d => d.ad).join(", ") || "yok"}. <b>Tutmayan:</b> ${altta.map(d => d.ad).join(", ") || "yok"}.`
+    + (zayif.length ? `<br><b>Ortalama tutsa da hedefin altında kalan kategoriler:</b> ${zayif.map(x => `${x[0]}: ${x[1].join(", ")}`).join("; ")}.` : "")
+    + `<br>Tarama istasyonu çok açılı olmalı; tarama düzeni ya da filtre değişirse eşikler yeniden kalibre edilmeli.`;
+  const tohum = n => VERI.deneyler.filter(d => (((A[d.grup] || {})[f] || {}).ortalama || [])[2] === n).map(d => d.ad.replace(/ \(.*/, "")).join(", ");
+  const T = [...new Set(D.map(d => d.g.ortalama[2]))].sort((a, b) => b - a);
+  $("dayan-olcum").textContent = T.map(n => n > 1 ? `${tohum(n)}: ${n} rastgele tohumun ortalaması` : `${tohum(n)}: tek ölçüm`).join(" · ") + ".";
+}
+function dayanSecenek(){
+  const v = $("dayan-urun").value;
+  $("dayan-urun").innerHTML = U.map(u => `<option value="${u.urun}">${testModu ? no2(u.urun) + " · " + ad(u) : ad(u)}</option>`).join("");
+  if (v) $("dayan-urun").value = v;
+}
+dayanSecenek();
+$("dayan-urun").value = (U.find(u => u.kaynak.startsWith("bottle0_concavity")) || U[0]).urun;
+$("dayan-urun").onchange = e => { e.target.blur(); dayanSahne(); };
+$("dayan-filtre").onchange = dayanTablo;
+
+// ---- vardiya raporu ----
+function rapor(){
+  const n = U.length, kats = Object.keys(KAT);
+  const satir = kats.map(k => { const A = U.filter(u => u.kategori === k), c = x => A.filter(u => u.karar === x).length;
+    return `<tr><td>${KAT[k]} (${k})</td><td class="sayi">${A.length}</td><td class="sayi">${c("kabul")}</td><td class="sayi">${c("kalite_sorumlusu")}</td><td class="sayi">${c("ret")}</td></tr>`; }).join("");
+  const ret = U.filter(u => u.karar === "ret").length, ks = U.filter(u => u.karar === "kalite_sorumlusu").length;
+  const D = Object.values(kayit), turSay = {};
+  D.forEach(d => { if (d.karar === "kusurlu") turSay[d.tur] = (turSay[d.tur] || 0) + 1; });
+  const alarm = D.filter(d => d.karar === "yanlis_alarm").length, durus = U.reduce((a, u) => a + u.durus, 0);
+  const G = 520, sat = 46;
+  let svg = `<svg viewBox="0 0 ${G+130} ${kats.length*sat+34}" width="100%" style="font-size:12px">`;
+  kats.forEach((k, j) => {
+    const A = U.filter(u => u.kategori === k), e = VERI.esik[k], sk = A.map(u => u.skor);
+    const lo = Math.log10(Math.min(e.alt, ...sk)/1.3), hi = Math.log10(Math.max(e.ust, ...sk)*1.3);
+    const X = x => 120 + G*(Math.log10(x) - lo)/(hi - lo), y = 22 + j*sat;
+    svg += `<text x="0" y="${y+4}">${KAT[k]}</text><line x1="120" x2="${120+G}" y1="${y}" y2="${y}" stroke="var(--cizgi)"/>
+      <line x1="${X(e.alt)}" x2="${X(e.alt)}" y1="${y-15}" y2="${y+15}" stroke="var(--kabul)" stroke-dasharray="3 3"/>
+      <line x1="${X(e.ust)}" x2="${X(e.ust)}" y1="${y-15}" y2="${y+15}" stroke="var(--ret)" stroke-dasharray="3 3"/>`;
+    A.forEach((u, i) => svg += `<circle cx="${X(u.skor)}" cy="${y + (i%3-1)*6}" r="5" fill="${RENK[u.karar]}" fill-opacity=".85"><title>${ipucu(u)}: ${bilimsel(u.skor)}</title></circle>`);
+  });
+  svg += `<text x="120" y="${kats.length*sat+26}" class="soluk" font-size="11">Logaritmik ölçek. Kesikli çizgiler: yeşil alt eşik, kırmızı üst eşik. Nokta: ürün skoru, rengi sistem kararı.</text></svg>`;
+  $("s-rapor").innerHTML = `
+    <div class="kutu pad"><h3 style="margin-top:0">Kategori bazında kararlar</h3>
+      <table><tr><th>Kategori</th><th class="sayi">Ürün</th><th class="sayi">Kabul</th><th class="sayi">Kalite s.</th><th class="sayi">Ret</th></tr>${satir}
+      <tr><th>Toplam</th><th class="sayi">${n}</th><th class="sayi">${n-ret-ks}</th><th class="sayi">${ks}</th><th class="sayi">${ret}</th></tr></table>
+      <h3>Vardiya göstergeleri</h3>
+      <dl><dt>Ret oranı</dt><dd>%${sayi(100*ret/n,1)}</dd><dt>Kalite sorumlusuna giden</dt><dd>%${sayi(100*ks/n,1)}</dd>
+        <dt>Karara uygun ayıklama</dt><dd>${U.filter(u=>u.dogru).length}/${n}</dd><dt>Toplam bant duruşu</dt><dd>${sayi(durus,1)} s</dd>
+        <dt>Doğrulanan ürün</dt><dd>${D.length} (yanlış alarm: ${alarm})</dd></dl></div>
+    <div class="kutu pad"><h3 style="margin-top:0">Kusur türü dağılımı (kalite sorumlusu girişleri)</h3>
+      ${Object.keys(turSay).length ? `<table>${Object.entries(turSay).map(([t,c]) => `<tr><td>${TUR[t]}</td><td class="sayi">${c}</td></tr>`).join("")}</table>`
+        : `<div style="color:var(--soluk)">Henüz doğrulanmış kusurlu ürün yok. Ürünler sekmesinde ret ve kalite sorumlusu ürünlerini doğruladıkça dolar.</div>`}
+      <h3>Skor dağılımı ve eşikler</h3>${svg}</div>`;
+}
+
+// ---- sekmeler, dışa aktarma ----
+let aktifSekme = "urun";
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => sekme(b.dataset.s));
+function sekme(s){
+  aktifSekme = s;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("aktif", b.dataset.s === s));
+  ["urun", "hat", "dayan", "rapor"].forEach(x => $("s-" + x).classList.toggle("gizli", x !== s));
+  if (s !== "hat" && oyun.calisiyor) { oyun.calisiyor = false; $("oyna").textContent = "▶ Devam"; }
+  ozet();
+  if (s === "urun" && secili !== null) goster(secili);
+  if (s === "hat") cizelge();
+  if (s === "dayan") { dayanSahne(); dayanGrafik(); dayanTablo(); }
+  if (s === "rapor") rapor();
+}
+$("indir").onclick = () => {
+  const s = ["urun,kategori,skor,sistem_karari,kalite_karari,kusur_turu,zaman,not" + (testModu ? ",kaynak,test_etiketi" : "")];
+  U.forEach(u => { const d = kayit[u.urun]; if (!d) return;
+    s.push([u.urun, u.kategori, u.skor, u.karar, d.karar, d.tur, `"${d.zaman}"`, `"${(d.not||"").replace(/"/g,"'")}"`, ...(testModu ? [u.kaynak, u.etiket] : [])].join(",")); });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + s.join("\n")], {type:"text/csv"}));
+  a.download = "dogrulama.csv"; a.click();
+};
+
+ozet(); liste();
+goster((U.find(u => u.karar === "kalite_sorumlusu") || U[0]).urun);
+</script>
+</body>
+</html>

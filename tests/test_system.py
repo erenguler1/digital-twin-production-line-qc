@@ -31,6 +31,7 @@ KARARLAR_YOLU = KOK / "data" / "newton_scans_v1" / "kararlar.csv"
 SKORLAR_YOLU = KOK / "data" / "newton_scans_v1" / "skorlar.csv"
 AUROC_YOLU = KOK / "docs" / "gurultu_filtre_auroc.csv"
 ENTEGRASYON_YOLU = KOK / "scripts" / "entegrasyon.py"
+AYIKLAMA_YOLU = KOK / "prototypes" / "newton-line" / "ayiklama_istasyonu.py"
 
 BEKLENEN_KATEGORILER = {"bottle0", "jar0", "cup0", "bowl0"}
 BEKLENEN_BOLGE = {"kabul": "bant çıkışı", "ret": "ret bölgesi", "kalite_sorumlusu": "kalite bölgesi"}
@@ -125,6 +126,22 @@ def test_yedek_esikler_dosya_ile_ayni():
     assert _entegrasyondan_al()["ESIK_YEDEK"] == ESIKLER
 
 
+def test_esik_yoksa_kalite_sorumlusu():
+    """Kategorinin eşiği yoksa (None) ürün, skoru ne olursa olsun insan kontrolüne gider."""
+    hat_karari = _entegrasyondan_al()["hat_karari"]
+    for skor in (0.0, 1e-4, 1.0):
+        assert hat_karari(skor, None) == "kalite_sorumlusu"
+
+
+def _partilere_bol_al():
+    """ayiklama_istasyonu.py'yi import etmeden (newton/warp ister) partilere_bol fonksiyonunu alır."""
+    agac = ast.parse(AYIKLAMA_YOLU.read_text(encoding="utf-8"))
+    fonksiyon = next(d for d in agac.body if isinstance(d, ast.FunctionDef) and d.name == "partilere_bol")
+    alan = {"np": np}
+    exec(compile(ast.Module([fonksiyon], []), str(AYIKLAMA_YOLU), "exec"), alan)
+    return alan["partilere_bol"]
+
+
 # ---------------------------------------------------------------------------
 # c) Final hat testi kayıtları (38 ürün)
 # ---------------------------------------------------------------------------
@@ -193,6 +210,19 @@ def test_esikler_v1_skorlarindan_tureyen_kurala_uyar(kararlar):
         hesap = modul.esik_hesapla(gruplar["saglam"], gruplar["kusurlu"])
         assert hesap["alt"] == pytest.approx(e["alt"], rel=1e-3), kategori
         assert hesap["ust"] == pytest.approx(e["ust"], rel=1e-3), kategori
+
+
+def test_partilere_bol_kapasite_ve_butunluk(kararlar):
+    """Her partide en fazla 6 ürün, 3 ret, 3 kalite sorumlusu; 38 ürünün her biri tam bir kez."""
+    partiler = _partilere_bol_al()(kararlar)
+    for parti in partiler:
+        sayac = Counter(r["karar"] for r in parti)
+        assert 0 < len(parti) <= 6
+        assert sayac["ret"] <= 3
+        assert sayac["kalite_sorumlusu"] <= 3
+    dagitilan = [r["kaynak"] for parti in partiler for r in parti]
+    assert len(dagitilan) == 38
+    assert sorted(dagitilan) == sorted(r["kaynak"] for r in kararlar)
 
 
 # ---------------------------------------------------------------------------

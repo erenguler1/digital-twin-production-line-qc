@@ -4,8 +4,9 @@
 #   python scripts/panel_olustur.py
 #   -> app/panel/kalite_paneli.html  (tarayıcıda çift tıklayarak açılır)
 #
-# Hakan'ın nokta skorları varsa (data/newton_scans_v1/nokta_skorlari/urun_XX_<kaynak>.npy, 40.000 eleman)
-# kusur haritası olarak boyanır; yoksa nokta bulutu yüksekliğe göre gri-mavi gösterilir.
+# Kusurun yeri iki kaynaktan boyanabilir; hangisi varsa panelde seçenek olarak çıkar:
+#   - referans farkı: scripts/referans_farki.py çıktısı (sağlam ürünün yüzeyine uzaklık, model çıktısı değildir)
+#   - model sapması: data/newton_scans_v1/nokta_skorlari/urun_XX_<kaynak>.npy (40.000 eleman)
 import argparse
 import base64
 import csv
@@ -17,6 +18,8 @@ import numpy as np
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARAMA = os.path.join(KOK, "data", "newton_scans_v1")
 NOKTA_SKOR = os.path.join(TARAMA, "nokta_skorlari")
+FARK = os.path.join(TARAMA, "referans_farki.npz")
+FARK_ALT, FARK_UST = 12, 60                    # renk ölçeği, binde bir (≈ 1,2 mm gri biter, 6 mm tam kırmızı); tüm ürünlerde aynı
 ESIK = os.path.join(KOK, "configs", "thresholds.json")
 SABLON = os.path.join(KOK, "app", "panel", "sablon.html")
 CIKTI = os.path.join(KOK, "app", "panel", "kalite_paneli.html")
@@ -45,7 +48,7 @@ def sikistir(bulut, n, rng, merkez=None, olcek=None):
     return q, sec, merkez, olcek
 
 
-def urun_verisi(satir, esik, rng):
+def urun_verisi(satir, esik, rng, fark):
     ad = f"urun_{int(satir['urun']):02d}_{satir['kaynak']}"
     bulut = np.load(os.path.join(TARAMA, ad + ".npy")).astype(np.float32)
     q, sec, merkez, olcek = sikistir(bulut, NOKTA, rng)
@@ -63,7 +66,16 @@ def urun_verisi(satir, esik, rng):
         ust = esik.get(satir["kategori"], {}).get("ust", float(s.max()) or 1.0)
         harita = np.clip(s / (2.0 * ust) * 255, 0, 255).astype(np.uint8)
 
+    no, g, ref_p = int(satir["urun"]), None, None
+    if f"fark_{no}" in fark:
+        d = fark[f"fark_{no}"].astype(np.float32)
+        g = np.clip((d[sec] - FARK_ALT) / (FARK_UST - FARK_ALT) * 255, 0, 255).astype(np.uint8)
+        ref_p = np.clip((fark[f"refnokta_{no}"].astype(np.float32)[:NOKTA] - merkez) / olcek, -1.02, 1.02)
+        ref_p = np.round(ref_p * 32000).astype(np.int16)
+
     return {
+        "g": b64(g) if g is not None else None, "ref": str(fark[f"ref_{no}"]) if g is not None else None,
+        "ref_p": b64(ref_p) if g is not None else None, "fark": round(float(d.max()) / 10, 1) if g is not None else None,
         "urun": int(satir["urun"]), "kaynak": satir["kaynak"], "kategori": satir["kategori"],
         "etiket": satir["etiket"], "kusur_turu": satir["kusur_turu"], "zaman": float(satir["zaman_s"]),
         "nokta_sayisi": int(satir["nokta_sayisi"]), "dosya": satir["dosya"],
@@ -96,14 +108,16 @@ def main():
     esik = json.load(open(ESIK, encoding="utf-8"))
     satirlar = list(csv.DictReader(open(a.kararlar, encoding="utf-8")))
     rng = np.random.default_rng(0)
-    urunler = [urun_verisi(s, esik, rng) for s in satirlar]
+    fark = np.load(FARK) if os.path.exists(FARK) else {}
+    urunler = [urun_verisi(s, esik, rng, fark) for s in satirlar]
     veri = {"urunler": urunler, "esik": esik, "harita_var": any(u["h"] for u in urunler),
             "deneyler": [{"anahtar": d[0], "ad": d[1], "grup": d[3]} for d in DENEYLER], "auroc": auroc_oku()}
 
     html = open(SABLON, encoding="utf-8").read().replace("/*__VERI__*/null", json.dumps(veri, ensure_ascii=False))
     os.makedirs(os.path.dirname(a.cikti), exist_ok=True)
     open(a.cikti, "w", encoding="utf-8").write(html)
-    print(f"{len(urunler)} ürün, kusur haritası: {'var' if veri['harita_var'] else 'yok'} -> {a.cikti} "
+    print(f"{len(urunler)} ürün, referans farkı: {'var' if fark else 'yok'}, model sapması: "
+          f"{'var' if veri['harita_var'] else 'yok'} -> {a.cikti} "
           f"({os.path.getsize(a.cikti) / 1e6:.1f} MB)")
 
 

@@ -67,8 +67,8 @@
   .goruntu canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
   .goruntu .not{position:absolute;left:10px;bottom:8px;color:#8fa1b8;font-size:11.5px}
   .goruntu .etk{position:absolute;left:10px;top:8px;color:#dbe4ef;font-size:12px;font-weight:600;background:rgba(0,0,0,.35);padding:2px 8px;border-radius:6px}
-  .goruntu .lejant{position:absolute;right:10px;top:10px;color:#cdd8e6;font-size:12px;display:flex;align-items:center;gap:6px}
-  .goruntu .lejant i{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#8a93a3,#f2d43a,#e0331f)}
+  .goruntu .lejant{position:absolute;left:10px;top:40px;color:#cdd8e6;font-size:12px;display:flex;align-items:center;gap:6px}
+  .goruntu .lejant i{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#687486,#f5c632 30%,#f03228)}
   dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
   dt{color:var(--soluk)} dd{margin:0;font-variant-numeric:tabular-nums}
   .bar{position:relative;height:14px;border-radius:7px;display:flex;margin:8px 0 2px}
@@ -234,16 +234,29 @@ function noktalar(u, kosul){
   }
   return u._c[kosul];
 }
-function harita(u){ if (u.h && !u._h) u._h = bayt(u.h); return u._h || null; }
+// kusurun yeri: "fark" = sağlam referans yüzeyine uzaklık, "model" = modelin nokta bazlı sapması
+let renkMod = "fark";
+function modlar(u){ return [u.g && ["fark", "Referans farkı"], u.h && ["model", "Model sapması"], ["yok", "Kapalı"]].filter(Boolean); }
+function harita(u){
+  if (kosul !== "ideal" || renkMod === "yok") return null;
+  if (renkMod === "model" && u.h) return u._h = u._h || bayt(u.h);
+  return u.g ? (u._g = u._g || bayt(u.g)) : null;
+}
+function kusurAcisi(u){   // haritadaki en belirgin bölgeyi izleyiciye çeviren açı
+  const H = harita(u), P = noktalar(u, "ideal"); if (!H) return null;
+  let x = 0, y = 0, w = 0; for (let i = 0; i < H.length; i++) if (H[i] > 40) { x += H[i]*P[3*i]; y += H[i]*P[3*i+1]; w++; }
+  return w > 3 && Math.hypot(x, y) > 0 ? -Math.PI/2 - Math.atan2(y, x) : null;
+}
 function referans(u){   // altın örnek: aynı kategorideki en düşük skorlu sağlam ürün
+  if (u.ref) { const r = U.find(x => x.kaynak === u.ref); if (r) return r; }     // hizalı referans varsa o kullanılır
   return U.filter(x => x.kategori === u.kategori && x.etiket === "saglam" && x.urun !== u.urun).sort((a, b) => a.skor - b.skor)[0];
 }
 
 // ---- 3B görüntüleyici: ortak açı, birden çok tuval ----
-const G3 = {aci:0.6, egim:0.32, surukle:null, liste:[]};
+const G3 = {aci:0.6, egim:0.32, surukle:null, liste:[], merkez:null, t:0, dur:false, urun:null};
 function renkY(z){ const t = (z+1)/2; return [118+t*92, 148+t*82, 188+t*58]; }
-function renkH(v){ const t = v/255; if (t < .5){ const a=t/.5; return [138+a*104, 147+a*65, 163-a*105]; }
-  const a=(t-.5)/.5; return [242-a*18, 212-a*161, 58-a*27]; }
+function renkH(v){ const t = v/255; if (t < .3){ const a=t/.3; return [104+a*141, 116+a*82, 134-a*84]; }
+  const a=(t-.3)/.7; return [245-a*5, 198-a*148, 50-a*10]; }
 function sahne(cv, P, H){
   const n = P.length / 3, xs = new Float32Array(n), ys = new Float32Array(n), zs = new Float32Array(n);
   const sira = new Uint32Array(n).map((_, i) => i);
@@ -258,23 +271,27 @@ function sahne(cv, P, H){
       const x1 = x*ca - y*sa, y1 = x*sa + y*ca, y2 = y1*ce - z*se, z2 = y1*se + z*ce;
       xs[i] = cx + x1*s; ys[i] = cy - z2*s; zs[i] = y2;
     }
-    sira.sort((a, b) => zs[b] - zs[a]);
+    // farklı bölge en son çizilir; ürünün arkasında ya da iç yüzeyinde kalsa da görünür
+    if (H) sira.sort((a, b) => ((H[a] > 25) - (H[b] > 25)) || zs[b] - zs[a]); else sira.sort((a, b) => zs[b] - zs[a]);
     ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--sahne"); ctx.fillRect(0, 0, cv.width, cv.height);
     const boy = Math.max(1.6, 2.1 * dpr * (n < 4000 ? 1.25 : 1));
     for (let k = 0; k < n; k++){
       const i = sira[k], c = H ? renkH(H[i]) : renkY(P[3*i+2]/32000), d = 0.62 + 0.38 * (1 - (zs[i]+1)/2);
       ctx.fillStyle = `rgb(${c[0]*d|0},${c[1]*d|0},${c[2]*d|0})`;
-      ctx.fillRect(xs[i]-boy/2, ys[i]-boy/2, boy, boy);
+      const b = H && H[i] > 25 ? boy*1.7 : boy;
+      ctx.fillRect(xs[i]-b/2, ys[i]-b/2, b, b);
     }
   }};
-  cv.onpointerdown = e => { G3.surukle = {x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; };
+  cv.onpointerdown = e => { G3.dur = true; G3.surukle = {x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; };
   cv.onpointermove = e => { if (!G3.surukle) return; G3.aci += (e.clientX - G3.surukle.x) * 0.01;
     G3.egim = Math.max(-1.2, Math.min(1.2, G3.egim + (e.clientY - G3.surukle.y) * 0.01)); G3.surukle = {x:e.clientX, y:e.clientY}; };
   cv.onpointerup = () => { G3.surukle = null; cv.style.cursor = "grab"; };
   return g;
 }
 (function dongu(){
-  if (!G3.surukle) G3.aci += 0.004;
+  if (!G3.surukle && !G3.dur) {          // kusur bölgesi biliniyorsa önünde salınır, yoksa tam tur döner; sürükleyince durur
+    if (G3.merkez !== null) { G3.t += 0.012; G3.aci = G3.merkez + 0.6*Math.sin(G3.t); } else G3.aci += 0.004;
+  }
   G3.liste = G3.liste.filter(g => g.cv.isConnected);
   G3.liste.forEach(g => g.ciz());
   requestAnimationFrame(dongu);
@@ -360,18 +377,19 @@ function goster(no){
         <div class="arac">
           <span>Tarama koşulu</span>
           <select class="sec" id="kosul">${kos.map(x => `<option value="${x.anahtar}" ${x.anahtar===kosul?"selected":""}>${x.ad}</option>`).join("")}</select>
+          ${kosul === "ideal" && modlar(u).length > 1 ? `<label>Kusur haritası <select class="sec" id="renk">${modlar(u).map(m => `<option value="${m[0]}" ${m[0]===renkMod?"selected":""}>${m[1]}</option>`).join("")}</select> <kbd>H</kbd></label>` : ""}
           ${ref ? `<label><input type="checkbox" id="kars" ${karsilastir?"checked":""}> Sağlam referansla karşılaştır <kbd>R</kbd></label>` : ""}
         </div>
         <div class="sahneler ${karsilastir && ref ? "iki" : ""}">
           <div class="goruntu"><canvas id="cv1"></canvas><div class="etk">Bu ürün${testModu ? " · " + u.kaynak : ""}</div>
-            ${harita(u) && kosul === "ideal" ? `<div class="lejant">düşük <i></i> yüksek sapma</div>` : ""}
+            ${harita(u) ? `<div class="lejant">az <i></i> çok fark</div>` : ""}
             <div class="not">Sürükleyerek döndür · ${kosul === "ideal" ? "6.000" : "3.000"} nokta</div></div>
           ${karsilastir && ref ? `<div class="goruntu"><canvas id="cv2"></canvas><div class="etk">Sağlam referans${testModu ? " · " + ref.kaynak : ""}</div></div>` : ""}
         </div>
         <h3>Kusurun yeri</h3>
-        <div style="color:var(--soluk);font-size:13px">${harita(u)
-          ? "Modelin nokta bazlı sapması renkle gösteriliyor: sarı-kırmızı bölgeler kusurlu olma ihtimali yüksek yerler."
-          : "Nokta bazlı kusur haritası bu taramada yok; model çıktısı eklenince otomatik boyanır. Kusuru gözle aramak için sağlam referansla karşılaştırma kullanılabilir."}</div>
+        <div style="color:var(--soluk);font-size:13px">${!harita(u) ? (kosul !== "ideal" ? "Kusur haritası yalnızca ideal taramada gösterilir." : "Kusur haritası kapalı.")
+          : renkMod === "model" && u.h ? "Modelin nokta bazlı sapması gösteriliyor: sarı ve kırmızı bölgeler kusurlu olma ihtimali yüksek yerler."
+          : `<b style="color:var(--yazi)">${u.fark < 2 ? "Sağlam referanstan belirgin bir fark görünmüyor" : "Sarı ve kırmızı bölge sağlam referanstan farklı"}</b> (en büyük fark yaklaşık ${sayi(u.fark, 1)} mm). Bu harita iki yüzeyin geometrik karşılaştırmasıdır; sistem kararını modelin skoru verir.`}</div>
       </div>
       <div>
         <dl>
@@ -402,9 +420,11 @@ function goster(no){
         </dl>
         ${testModu ? `<div class="test">Simülasyon test etiketi: <b>${u.etiket === "kusurlu" ? "kusurlu" : "sağlam"}</b>${u.kusur_turu !== "yok" ? " · " + u.kusur_turu : ""}
           · ${u.dogru ? "karara uygun bölgeye ayıklandı ✓" : "karara uymayan bölgeye gitti ✗"}</div>` : ""}
-        <div class="ipucu">Kısayollar: <kbd>↑</kbd> <kbd>↓</kbd> ürünler arası · <kbd>K</kbd> kusurlu · <kbd>Y</kbd> yanlış alarm · <kbd>R</kbd> referans</div>
+        <div class="ipucu">Kısayollar: <kbd>↑</kbd> <kbd>↓</kbd> ürünler arası · <kbd>K</kbd> kusurlu · <kbd>Y</kbd> yanlış alarm · <kbd>R</kbd> referans · <kbd>H</kbd> harita</div>
       </div>
     </div>`;
+  if ($("renk")) $("renk").onchange = e => { renkMod = e.target.value; e.target.blur(); goster(no); };
+  if (G3.urun !== no) { G3.urun = no; G3.dur = false; G3.t = 0; G3.merkez = kusurAcisi(u); if (G3.merkez !== null) G3.aci = G3.merkez; }
   $("kosul").onchange = e => { kosul = e.target.value; e.target.blur(); goster(no); };
   if ($("kars")) $("kars").onchange = e => { karsilastir = e.target.checked; e.target.blur(); goster(no); };
   if (bekliyor) {
@@ -417,8 +437,8 @@ function goster(no){
     if ($("b-geri-al")) $("b-geri-al").onclick = () => { sakla(); delete kayit[no]; kaydet(); ozet(); goster(no); };
     $("b-kusurlu").onclick = () => isle(no, "kusurlu"); $("b-alarm").onclick = () => isle(no, "yanlis_alarm");
   }
-  const s = [sahne($("cv1"), noktalar(u, kosul), kosul === "ideal" ? harita(u) : null)];
-  if ($("cv2")) s.push(sahne($("cv2"), noktalar(ref, kosul) || noktalar(ref, "ideal"), null));
+  const s = [sahne($("cv1"), noktalar(u, kosul), harita(u))];
+  if ($("cv2")) s.push(sahne($("cv2"), u.ref_p ? (u._r = u._r || new Int16Array(bayt(u.ref_p).buffer)) : noktalar(ref, kosul) || noktalar(ref, "ideal"), null));
   G3.liste = s;
 }
 function isle(no, karar){
@@ -440,6 +460,7 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); goster(L[i-1].urun); }
   else if (e.key.toLowerCase() === "k" && $("b-kusurlu")) isle(secili, "kusurlu");
   else if (e.key.toLowerCase() === "y" && $("b-alarm")) isle(secili, "yanlis_alarm");
+  else if (e.key.toLowerCase() === "h" && $("renk")) { const m = modlar(U.find(u => u.urun === secili)); renkMod = renkMod === "yok" ? m[0][0] : "yok"; goster(secili); }
   else if (e.key.toLowerCase() === "r" && $("kars")) { karsilastir = !karsilastir; goster(secili); }
 });
 

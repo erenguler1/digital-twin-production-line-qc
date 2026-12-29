@@ -179,9 +179,9 @@
       <div class="dayan-sahne" id="dayan-sahne" style="margin-top:12px"></div>
     </div>
     <div class="iki-kol">
-      <div class="kutu pad"><h3 style="margin-top:0">Model başarısı (dört kategorinin ortalama O-AUROC değeri)</h3><div id="dayan-grafik"></div><div class="ipucu" id="dayan-olcum"></div></div>
-      <div class="kutu pad"><h3 style="margin-top:0">Kategori bazında</h3>
-        <select class="sec" id="dayan-filtre"><option value="filtre_yok">Filtresiz</option><option value="filtre_duzlem_64">Düzlem filtresi (64)</option></select>
+      <div class="kutu pad"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">Model başarısı (ortalama O-AUROC)</h3>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--soluk);font-size:13px">Filtre <select class="sec" id="dayan-filtre"></select></label></div><div id="dayan-grafik"></div><div class="ipucu" id="dayan-olcum"></div></div>
+      <div class="kutu pad"><h3 style="margin-top:0" id="dayan-baslik">Kategori bazında</h3>
         <div id="dayan-tablo" style="margin-top:8px"></div>
         <div class="ipucu" id="dayan-sonuc"></div></div>
     </div>
@@ -542,7 +542,12 @@ function dayanSahne(){
   $("dayan-sahne").innerHTML = VERI.deneyler.map(d => `<div class="goruntu"><canvas id="d-${d.anahtar}"></canvas><div class="etk">${d.ad}</div></div>`).join("");
   G3.liste = VERI.deneyler.filter(d => noktalar(u, d.anahtar)).map(d => sahne($("d-" + d.anahtar), noktalar(u, d.anahtar), null));
 }
-function dayanGrafik(){
+const FILTRE = {filtre_yok:"Filtresiz (hattaki durum)", filtre_knn_16:"Komşu ortalaması (16)", filtre_duzlem_32:"Düzlem filtresi (32)", filtre_duzlem_64:"Düzlem filtresi (64)"};
+$("dayan-filtre").innerHTML = Object.keys(FILTRE).filter(f => Object.values(VERI.auroc).some(g => g[f])).map(f => `<option value="${f}">${FILTRE[f]}</option>`).join("");
+$("dayan-filtre").value = "filtre_duzlem_64";
+function dayanGrafik(){      // filtresiz ile seçilen filtre yan yana; "Filtresiz" seçilince tek çubuk
+  const secim = $("dayan-filtre").value, cubuklar = [["filtre_yok", "#8796ab", secim === "filtre_yok" ? 0 : -1]];
+  if (secim !== "filtre_yok") cubuklar.push([secim, "var(--vurgu)", 1]);
   const A = VERI.auroc, D = VERI.deneyler, W = 620, H = 280, L = 44, B = 44, y = v => 20 + (H - B - 20) * (1 - (v - 0.3) / 0.7);
   const gw = (W - L - 10) / D.length;
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="font-size:12px">`;
@@ -551,17 +556,17 @@ function dayanGrafik(){
   s += `<line x1="${L}" x2="${W-10}" y1="${y(0.5)}" y2="${y(0.5)}" stroke="var(--ret)" stroke-dasharray="2 4" opacity=".7"/>`;
   D.forEach((d, i) => {
     const g = A[d.grup] || {}, cx = L + gw*i + gw/2;
-    [["filtre_yok", "#8796ab", -1], ["filtre_duzlem_64", "var(--vurgu)", 1]].forEach(([f, renk, yon]) => {
+    cubuklar.forEach(([f, renk, yon]) => {
       const v = (g[f] || {}).ortalama; if (!v) return;
       const x = cx + yon*14 - 12;
-      s += `<rect x="${x}" y="${y(v[0])}" width="24" height="${y(0.3)-y(v[0])}" rx="3" fill="${renk}"><title>${d.ad} · ${f === "filtre_yok" ? "filtresiz" : "düzlem filtresi"}: ${sayi(v[0],3)} ± ${sayi(v[1],3)}</title></rect>`;
+      s += `<rect x="${x}" y="${y(v[0])}" width="24" height="${y(0.3)-y(v[0])}" rx="3" fill="${renk}"><title>${d.ad} · ${f === "filtre_yok" ? "filtresiz" : FILTRE[f].toLocaleLowerCase("tr")}: ${sayi(v[0],3)} ± ${sayi(v[1],3)}</title></rect>`;
       if (v[1] > 0) s += `<line x1="${x+12}" x2="${x+12}" y1="${y(Math.min(1,v[0]+v[1]))}" y2="${y(v[0]-v[1])}" stroke="var(--yazi)" opacity=".5"/>`;
       s += `<text x="${x+12}" y="${y(Math.min(1, v[0]+v[1]))-5}" text-anchor="middle" font-size="10.5">${sayi(v[0],2)}</text>`;
     });
     s += `<text x="${cx}" y="${H-B+18}" text-anchor="middle">${d.ad.replace(" (çok açılı)", "").replace(" (tek kamera)", "")}</text>`;
   });
   s += `<rect x="${L}" y="${H-13}" width="11" height="11" rx="2" fill="#8796ab"/><text x="${L+16}" y="${H-4}">filtresiz</text>
-    <rect x="${L+80}" y="${H-13}" width="11" height="11" rx="2" fill="var(--vurgu)"/><text x="${L+96}" y="${H-4}">düzlem filtresi (64)</text>
+    ${secim === "filtre_yok" ? "" : `<rect x="${L+80}" y="${H-13}" width="11" height="11" rx="2" fill="var(--vurgu)"/><text x="${L+96}" y="${H-4}">${FILTRE[secim].toLocaleLowerCase("tr")}</text>`}
     <line x1="${L+250}" x2="${L+272}" y1="${H-8}" y2="${H-8}" stroke="var(--kabul)" stroke-dasharray="4 4"/><text x="${L+278}" y="${H-4}">hedef 0,80</text>
     <line x1="${L+360}" x2="${L+382}" y1="${H-8}" y2="${H-8}" stroke="var(--ret)" stroke-dasharray="2 4"/><text x="${L+388}" y="${H-4}">rastgele 0,50</text>
     <text x="${W-10}" y="${H-4}" text-anchor="end" class="soluk">ince çizgi: ± std</text></svg>`;
@@ -571,6 +576,7 @@ function dayanTablo(){
   const f = $("dayan-filtre").value, A = VERI.auroc;
   const hucre = v => { if (!v) return `<td class="sayi">–</td>`; const r = v[0] >= HEDEF ? "var(--kabul-y)" : v[0] >= 0.6 ? "var(--kalite-y)" : "var(--ret-y)";
     return `<td class="sayi" style="color:${r};font-weight:600">${sayi(v[0],2)}</td>`; };
+  $("dayan-baslik").textContent = `Kategori bazında · ${FILTRE[f]}`;
   $("dayan-tablo").innerHTML = `<table><tr><th>Koşul</th>${Object.keys(KAT).map(k => `<th class="sayi">${KAT[k]}</th>`).join("")}<th class="sayi">Ort.</th></tr>
     ${VERI.deneyler.map(d => { const g = (A[d.grup] || {})[f] || {};
       return `<tr><td>${d.ad}</td>${Object.keys(KAT).map(k => hucre(g[k])).join("")}${hucre(g.ortalama)}</tr>`; }).join("")}</table>`;
@@ -579,7 +585,7 @@ function dayanTablo(){
   const zayif = ustte.map(d => [d.ad, Object.keys(KAT).filter(k => d.g[k] && d.g[k][0] < HEDEF).map(k => `${KAT[k].toLocaleLowerCase("tr")} ${sayi(d.g[k][0])}`)]).filter(x => x[1].length);
   $("dayan-sonuc").innerHTML = `<b>Ortalama hedefi (${sayi(HEDEF)}) tutan:</b> ${ustte.map(d => d.ad).join(", ") || "yok"}. <b>Tutmayan:</b> ${altta.map(d => d.ad).join(", ") || "yok"}.`
     + (zayif.length ? `<br><b>Ortalama tutsa da hedefin altında kalan kategoriler:</b> ${zayif.map(x => `${x[0]}: ${x[1].join(", ")}`).join("; ")}.` : "")
-    + `<br>Tarama istasyonu çok açılı olmalı; tarama düzeni ya da filtre değişirse eşikler yeniden kalibre edilmeli.`;
+    + (f === "filtre_yok" ? "" : "<br>Hat şu an filtresiz çalışır; filtre deney amaçlıdır.") + `<br>Tarama istasyonu çok açılı olmalı; tarama düzeni ya da filtre değişirse eşikler yeniden kalibre edilmeli.`;
   const tohum = n => VERI.deneyler.filter(d => (((A[d.grup] || {})[f] || {}).ortalama || [])[2] === n).map(d => d.ad.replace(/ \(.*/, "")).join(", ");
   const T = [...new Set(D.map(d => d.g.ortalama[2]))].sort((a, b) => b - a);
   $("dayan-olcum").textContent = T.map(n => n > 1 ? `${tohum(n)}: ${n} rastgele tohumun ortalaması` : `${tohum(n)}: tek ölçüm`).join(" · ") + ".";
@@ -592,7 +598,7 @@ function dayanSecenek(){
 dayanSecenek();
 $("dayan-urun").value = (U.find(u => u.kaynak.startsWith("bottle0_concavity")) || U[0]).urun;
 $("dayan-urun").onchange = e => { e.target.blur(); dayanSahne(); };
-$("dayan-filtre").onchange = dayanTablo;
+$("dayan-filtre").onchange = e => { e.target.blur(); dayanGrafik(); dayanTablo(); };
 
 // ---- vardiya raporu ----
 function rapor(){
@@ -644,9 +650,9 @@ function sekme(s){
   if (s === "rapor") rapor();
 }
 $("indir").onclick = () => {
-  const s = ["urun,kategori,skor,sistem_karari,kalite_karari,kusur_turu,zaman,not" + (testModu ? ",kaynak,test_etiketi" : "")];
+  const s = ["urun,kategori,skor,sistem_karari,kalite_karari,kusur_turu,zaman,not,skor_kaynagi" + (testModu ? ",kaynak,dosya,test_etiketi" : "")];
   U.forEach(u => { const d = kayit[u.urun]; if (!d) return;
-    s.push([u.urun, u.kategori, u.skor, u.karar, d.karar, d.tur, `"${d.zaman}"`, `"${(d.not||"").replace(/"/g,"'")}"`, ...(testModu ? [u.kaynak, u.etiket] : [])].join(",")); });
+    s.push([u.urun, u.kategori, u.skor, u.karar, d.karar, d.tur, `"${d.zaman}"`, `"${(d.not||"").replace(/"/g,"'")}"`, u.skor_kaynagi, ...(testModu ? [u.kaynak, u.dosya, u.etiket] : [])].join(",")); });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + s.join("\n")], {type:"text/csv"}));
   a.download = "dogrulama.csv"; a.click();

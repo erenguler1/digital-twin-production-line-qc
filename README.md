@@ -1,6 +1,10 @@
 # A Digital Twin Approach for Production Line Quality Control
 
-A virtual quality-control line built on the [Newton](https://github.com/newton-physics/newton) physics engine, where a 3D anomaly detection model inspects every product on a moving conveyor and diverts defective ones to a reject bin.
+A virtual quality-control line built on the [Newton](https://github.com/newton-physics/newton) physics engine, where a 3D anomaly detection model inspects every product on a moving conveyor and a robot arm sorts out the ones that are not accepted.
+
+[![Newton line: 3D scan station and robot sorting](prototypes/newton-line/medya/final_video.gif)](prototypes/newton-line/medya/final_video.mp4)
+
+*Click for the full HD video. Green: accept, orange: human review, red: reject. The decisions come from the real model scores.*
 
 > **Status:** Completed (December 2026).
 > Course project for *Design Processes* (Tasarım Süreçleri), Computer Engineering, Eskişehir Osmangazi University.
@@ -15,23 +19,29 @@ Installing an automated inspection system on a real line is expensive, and nobod
 
 ```mermaid
 flowchart LR
-    subgraph M["Model development (Colab T4 GPU)"]
-        A["Anomaly-ShapeNet<br/>normal samples"] --> B["AF3AD<br/>synthetic defects"]
-        B --> C["3D anomaly<br/>detection model"]
+    subgraph M["Model (Colab T4 GPU)"]
+        C["Pretrained AF3AD<br/>one model per category"] --> S["Anomaly score"]
+        S --> G{"Two thresholds<br/>per category"}
     end
     subgraph L["Newton digital twin line"]
-        D["Product<br/>(OBJ mesh)"] --> E["Conveyor belt"]
-        E --> F["3D scan station<br/>(point cloud)"]
-        F --> G{"Anomaly score<br/>> threshold?"}
-        G -- no --> H["Shipping"]
-        G -- yes --> I["Sorter → reject bin"]
+        D["Product<br/>(OBJ mesh)"] --> F["Station 1<br/>3D scan, 40,000 points"]
+        R["Station 2<br/>robot arm"]
     end
-    C -. anomaly score .-> G
+    F -- point cloud --> C
+    G -- decision --> R
+    R -- accept --> H["Belt exit"]
+    R -- human review --> Q["Review zone"]
+    R -- reject --> X["Reject zone"]
+    Q --> P["Quality inspector panel"]
+    X --> P
 ```
 
-1. **Model development.** AF3AD adds synthetic defects to normal Anomaly-ShapeNet samples, and a 3D anomaly detection model is trained on them. The authors' released pretrained models are tried first.
-2. **Digital twin line.** Product meshes move along a conveyor in Newton. At the scan station a point cloud is captured, the model returns an anomaly score, and a robot arm or pusher sends products above the threshold to the reject bin.
-3. **Controlled testing.** The same AF3AD defect generator is applied to products sent down the line, so every defect's type and size is known. This lets us measure exactly which defects the model catches and which it misses.
+1. **Scan.** Products pass a scan gate in Newton and a 40,000-point cloud is captured for each one.
+2. **Score and decide.** A pretrained AF3AD model returns an anomaly score. Two category-specific thresholds turn it into accept, human review or reject.
+3. **Sort.** A Franka robot arm with an emulated vacuum gripper picks the products that were not accepted; accepted products stay on the belt.
+4. **Verify.** A quality inspector reviews the sorted products on a web panel that shows where the defect is.
+
+The stations are simulated separately and exchange data through files, so scores are computed on Colab in advance; there is no live closed loop yet.
 
 ## Scope
 
@@ -39,8 +49,8 @@ flowchart LR
 | --- | --- |
 | 3D anomaly detection model with Anomaly-ShapeNet and AF3AD | Installation in a real factory, hardware purchase |
 | Newton line with conveyor, 3D scan station and sorter | Data collection with real cameras or sensors |
-| Automatic sorting of defective products in simulation | Certification and live production |
-| Selected product categories (e.g., bottle, cup, bowl, vase) | Repairing defects (detection and sorting only) |
+| Automatic sorting in simulation, human review panel | Certification and live production |
+| Four product categories: bottle, bowl, cup, jar | Repairing defects (detection and sorting only) |
 
 ## Evaluation
 
@@ -66,35 +76,31 @@ Thresholds were derived from the same 38 scans, so these results are optimistic.
 | Component | Tool |
 | --- | --- |
 | Physics simulation | Newton (on NVIDIA Warp) |
-| Anomaly detection | AF3AD (pretrained models first; PatchCore as fallback) |
+| Anomaly detection | AF3AD pretrained models (PO3AD, MinkUNet34C backbone) |
 | Deep learning | PyTorch |
 | Data | Anomaly-ShapeNet (OBJ meshes + PCD point clouds) |
-| Compute | Google Colab, NVIDIA T4 GPU |
+| Compute | Google Colab, NVIDIA T4 GPU (model); CPU is enough for the line |
+| Panel | Single-file HTML and JavaScript, works offline |
 | Language | Python |
 
 ## Repository structure
 
 ```
 .
-├── src/qc_twin/
-│   ├── data/        # dataset download, category selection, point cloud preprocessing
-│   ├── defects/     # AF3AD defect generation for training and for the line
-│   ├── model/       # anomaly detection model: loading, training, evaluation
-│   ├── sim/         # Newton scene: conveyor, scan station, sorter
-│   └── pipeline/    # model–simulation integration
-├── prototypes/      # early feasibility prototypes (see their READMEs)
-├── notebooks/       # Colab notebooks (Newton and training need an NVIDIA GPU)
-├── configs/         # experiment and simulation settings
-├── scripts/         # command-line entry points
-├── tests/           # system tests (python -m pytest tests)
-├── docs/            # design notes and phase summaries
-├── data/            # local datasets (not tracked, see data/README.md)
-└── results/         # metrics, logs, simulation recordings (not tracked)
+├── src/qc_twin/model/          # scoring, decision and defect map (urun_skorla.py, kusur_haritasi.py)
+├── prototypes/newton-line/     # Newton line: scan station, sorting station, final video
+├── app/panel/                  # quality inspector panel (open kalite_paneli.html)
+├── scripts/                    # integration, experiments, panel generation
+├── notebooks/                  # Colab notebooks: model evaluation, thresholds, noise experiments
+├── configs/thresholds.json     # accept / review / reject thresholds per category
+├── data/                       # test products, scans, scores and decisions (see data/README.md)
+├── tests/                      # system tests (python -m pytest tests)
+└── docs/                       # model module notes, test report, figures
 ```
 
 ## Getting started
 
-Newton requires an NVIDIA GPU. The team runs simulation and training on Google Colab (T4); laptops are used for coding, preprocessing and visualization.
+Model scoring needs an NVIDIA GPU (we use Google Colab T4). The Newton line, the tests and the panel also run on a CPU.
 
 ```bash
 git clone https://github.com/erenguler1/digital-twin-production-line-qc.git
@@ -107,14 +113,16 @@ Dataset setup is described in [`data/README.md`](data/README.md). Simulation use
 ## Final demo: iki istasyonlu hat
 İstasyon 1'de ürünler dairesel bantta 3B tarama kapısından geçer. Kapıda 40.000 noktalık bulut alınır, AF3AD modeli skor üretir ve eşiklere göre karar verilir: yeşil kabul, turuncu kalite sorumlusu, kırmızı ret. İstasyon 2'de Franka kol, vakumlu tutucuyla ret ve kalite ürünlerini ayırır. Kabul ürünleri bantta devam eder, bant da robot ürünü alırken durur (dur-kalk). Kararlar gerçektir: `data/newton_scans_v1/kararlar.csv`, skor_kaynagi = model_v1.
 
-Sonuç (38 test ürünü): 38/38 ürün doğru bölgeye gitti, kaçan kusur yok, hat 17,2 ürün/dk çalıştı.
+Sonuç (38 test ürünü): 38 ürünün hepsi kararına uygun bölgeye gitti (robot 32 ürünü ayırdı, kabul edilen 6 ürün bantta devam etti), hiçbir kusurlu ürün kabul edilmedi, hat 17,2 ürün/dk çalıştı.
 
-![Final demo](prototypes/newton-line/medya/final_video.gif)
-
-Video: `prototypes/newton-line/medya/final_video.mp4`. Yeniden üretmek için `python prototypes/newton-line/final_video.py` çalıştırılır.
+Tam HD video: [`final_video.mp4`](prototypes/newton-line/medya/final_video.mp4). Yeniden üretmek için `python prototypes/newton-line/final_video.py` çalıştırılır.
 
 ## Kalite sorumlusu paneli
-Ret ve kalite sorumlusu kararı verilen ürünlerin doğrulandığı ekran (analizdeki işlem 7 ve 8). Dört sekmesi vardır:
+Ret ve kalite sorumlusu kararı verilen ürünlerin doğrulandığı ekran (analizdeki işlem 7 ve 8).
+
+![Kalite sorumlusu paneli](app/panel/ekran.png)
+
+Dört sekmesi vardır:
 
 - **Ürünler:** skor ve eşiğe göre konumu, sistem kararı, döndürülebilir 3B tarama, kusur haritası, sağlam referansla karşılaştırma ve doğrulama formu. Kalite sorumlusu ürünü "kusurlu" ya da "yanlış alarm" olarak işaretler; kayıtlar CSV olarak indirilir.
 - **Hat zaman çizelgesi:** tarama, robot ayıklama ve bant duruşlarının oynatılabilir kaydı.
@@ -132,9 +140,7 @@ Kusur haritası, taramanın sağlam bir ürünün yüzeyinden ne kadar saptığ�
 
 ![Taranan nokta bulutları](prototypes/newton-line/taranan_nokta_bulutlari.png)
 
-**İstasyon 2: robot kol ile ayıklama (ara sürüm).** Franka kol, vakumlu tutucuyla ürünleri banttan alıyor: ret ürünleri kırmızı, kalite sorumlusu ürünleri turuncu bölgeye. Kabul ürünleri bant çıkışına devam ediyor. Bant, robot ürünü alırken duruyor (dur-kalk).
-
-![İstasyon 2 ayıklama](prototypes/newton-line/medya/ayiklama_v3.gif)
+*Görsel ilk denemeden kalmadır (2.048 nokta); final taramalarda ürün başına 40.000 nokta vardır.*
 
 ## Team
 

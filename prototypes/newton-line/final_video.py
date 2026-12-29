@@ -123,7 +123,7 @@ def kamera_1(g, t):
 def istasyon_1(yazici, satirlar):
     g = newton.viewer.ViewerGL(width=W, height=H, headless=True)
     ist = ti.TaramaIstasyonu(g, urun_listesi(satirlar))
-    adim, bitis = 0, None
+    adim, bitis, kare = 0, None, 0
     while True:
         ist.step()
         adim += 1
@@ -147,8 +147,10 @@ def istasyon_1(yazici, satirlar):
                (f"Ret: {sayac['ret']}", KARAR_RGB["ret"])]
         yazici.append_data(yazi_ekle(g.get_frame().numpy(),
                                      "İstasyon 1 · 3B tarama (40.000 nokta) + model kararı", alt, sag))
+        kare += 1
         if adim % 200 == 0:
             print(f"  istasyon 1: t={ist.sim_time:.1f} s, taranan {len(ist.taranan)}/{len(satirlar)}")
+    return kare / FPS
 
 
 def istasyon_2(yazici, parti, args):
@@ -157,7 +159,7 @@ def istasyon_2(yazici, parti, args):
     ist.sessiz = True
     kamera(g, KAMERA_2)
     alinacak = sum(r["karar"] != "kabul" for r in parti)
-    adim, bitis = 0, None
+    adim, bitis, kare = 0, None, 0
     while ist.sim_time < 60:
         ist.step()
         adim += 1
@@ -181,9 +183,11 @@ def istasyon_2(yazici, parti, args):
         alt.append(("Kabul edilenler bantta devam eder → çıkış (yeşil)", KARAR_RGB["kabul"]))
         yazici.append_data(yazi_ekle(g.get_frame().numpy(),
                                      "İstasyon 2 · Robot kol (vakumlu tutucu) ile ayıklama", alt, sag))
+        kare += 1
         if adim % 300 == 0:
             print(f"  istasyon 2: t={ist.sim_time:.1f} s, ayıklanan {biten}/{alinacak}")
     ist.ozet()
+    return kare / FPS
 
 
 def main():
@@ -206,14 +210,14 @@ def main():
                    ("Nokta bulutu → model skoru → eşiklere göre karar", (160, 170, 185))], 2.5):
         yazici.append_data(k)
     print("İstasyon 1 çekiliyor...")
-    istasyon_1(yazici, ilk_iki)
+    sure_1 = istasyon_1(yazici, ilk_iki)
 
     for k in kart("İstasyon 2 · Ayıklama",
                   [("Kabul bantta devam eder, ret ve kalite ürünlerini robot alır", "white"),
                    ("Robot alırken bant durur (dur-kalk)", (160, 170, 185))], 2.5):
         yazici.append_data(k)
     print("İstasyon 2 çekiliyor...")
-    istasyon_2(yazici, partiler[0], args)
+    sure_2 = istasyon_2(yazici, partiler[0], args)
 
     # Son kart: 38 ürünün gerçek sonuçları (kararlar.csv'den)
     n = len(satirlar)
@@ -230,9 +234,14 @@ def main():
     yazici.close()
     print(f"Video: {CIKTI}.mp4")
 
-    # README için kısa GIF: videonun yarı boyutu, 10 fps
-    os.system(f'ffmpeg -y -loglevel error -i {CIKTI}.mp4 -vf "fps=10,scale=480:-1:flags=lanczos,split[a][b];'
-              f'[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer" {CIKTI}.gif')
+    # README için döngüsel GIF: yalnızca iki istasyon (başlık kartları olmadan), 800 px, 10 fps
+    a1 = 3.5 + 2.5                                     # ilk iki kartın süresi
+    a2 = a1 + sure_1 + 2.5
+    os.system(f'ffmpeg -y -loglevel error -i {CIKTI}.mp4 -filter_complex "'
+              f'[0:v]trim={a1:.2f}:{a1 + sure_1 - 1.9:.2f},setpts=PTS-STARTPTS[x];'
+              f'[0:v]trim={a2:.2f}:{a2 + sure_2:.2f},setpts=PTS-STARTPTS[y];'
+              f'[x][y]concat=n=2:v=1,fps=10,scale=800:-1:flags=lanczos,split[a][b];'
+              f'[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" {CIKTI}.gif')
     print(f"GIF: {CIKTI}.gif")
 
 

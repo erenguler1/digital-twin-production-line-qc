@@ -2,7 +2,7 @@
 
 A virtual quality-control line built on the [Newton](https://github.com/newton-physics/newton) physics engine, where a 3D anomaly detection model inspects every product on a moving conveyor and diverts defective ones to a reject bin.
 
-> **Status:** In progress. Planning phase completed (26 Nov 2026); analysis phase due 9 Dec 2026, final system due 30 Dec 2026.
+> **Status:** Completed (December 2026).
 > Course project for *Design Processes* (Tasarım Süreçleri), Computer Engineering, Eskişehir Osmangazi University.
 
 ## Why
@@ -47,7 +47,18 @@ flowchart LR
 - **Model:** point-level and object-level AUROC on Anomaly-ShapeNet
 - **Line:** correct sorting rate, missed-defect rate, decision time per product
 
-Results will be added after system testing.
+Results of the final run (38 products: 12 healthy, 26 defective):
+
+| Metric | Result |
+| --- | --- |
+| Defective products accepted | 0 / 26 (23 rejected, 3 sent to human review) |
+| Healthy products | 6 accepted, 6 sent to human review, 0 rejected |
+| Products delivered to the zone matching their decision | 38 / 38 |
+| Object-level AUROC on Newton scans (mean) | 0.976 |
+| Decision time per product | 78–158 ms on average, 465 ms at most |
+| Sorting speed | 17.2 products/min |
+
+Thresholds were derived from the same 38 scans, so these results are optimistic. With noisy or single-view scans the model gets weaker and the thresholds must be recalibrated. Details: `docs/test_raporu.md` (Turkish).
 
 ## Tech stack
 
@@ -74,7 +85,7 @@ Results will be added after system testing.
 ├── notebooks/       # Colab notebooks (Newton and training need an NVIDIA GPU)
 ├── configs/         # experiment and simulation settings
 ├── scripts/         # command-line entry points
-├── tests/           # system tests
+├── tests/           # system tests (python -m pytest tests)
 ├── docs/            # design notes and phase summaries
 ├── data/            # local datasets (not tracked, see data/README.md)
 └── results/         # metrics, logs, simulation recordings (not tracked)

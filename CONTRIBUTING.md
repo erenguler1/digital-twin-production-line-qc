@@ -4,10 +4,10 @@
 
 | Folder | Owner | Activity |
 | --- | --- | --- |
-| `src/qc_twin/data/` | Cem | Dataset download, category selection, preprocessing (G) |
-| `src/qc_twin/defects/`, `src/qc_twin/model/` | Hakan | Pretrained AF3AD models, training, AUROC evaluation (I) |
-| `src/qc_twin/sim/` | Eren | Newton line: conveyor, scan station, sorter (F, J) |
-| `src/qc_twin/pipeline/` | Eren | Model–simulation integration (K) |
+| `data/` | Cem | Dataset, category selection, test products (G) |
+| `src/qc_twin/model/`, `configs/`, `notebooks/` | Hakan | Pretrained AF3AD models, thresholds, AUROC evaluation (I) |
+| `prototypes/newton-line/` | Eren | Newton line: conveyor, scan station, sorter (F, J) |
+| `scripts/`, `app/panel/` | Eren | Model–simulation integration, inspector panel (K) |
 | `tests/`, `docs/` | Muhammed | Requirements, system tests, reports (E, L) |
 
 Anyone can work anywhere; the owner reviews changes in their folder.
@@ -32,10 +32,10 @@ Commit small and often. One commit per working step is better than one big commi
 
 ## Never commit
 
-- Datasets, meshes, point clouds (`data/` is ignored)
+- The full dataset, new meshes or point clouds (`data/` is ignored; the 38 test products and their scans were added on purpose)
 - Model weights and checkpoints (`*.pt`, `*.pth`)
 - API keys, tokens, `.env` files, Colab or Kaggle credentials
-- Simulation recordings and large outputs (`results/` is ignored)
+- Simulation recordings and large outputs (`results/` is ignored; only the final demo video is kept)
 
 If you are unsure whether a file should be committed, ask in the group first.
 

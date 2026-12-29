@@ -1,6 +1,6 @@
 # Ayıklama istasyonunu Mac'te canlı 3B pencerede çalıştırır (Newton, CPU).
-# Kullanım (repo klasöründe):  python yerel_calistir.py            -> 1. parti
-#                              python yerel_calistir.py 3          -> 3. parti
+# Kullanım (repo klasöründe):  python prototypes/newton-line/yerel_calistir.py      -> 1. parti
+#                              python prototypes/newton-line/yerel_calistir.py 3    -> 3. parti
 # Pencerede: fareyle kamerayı çevir, WASD ile gez, SPACE ile durdur/devam.
 import csv
 import sys

@@ -7,7 +7,10 @@ pandas
 imageio
 imageio-ffmpeg
 pillow
+matplotlib
+pytest
 
 # Model (src/qc_twin/model): NVIDIA GPU + CUDA 12.8, PyTorch 2.9.1 (cu128), MinkowskiEngine 0.5.4.
 # Kurulum ayrı yapılır: notebooks/03_model_uyarlama_esik.ipynb (docs/model_modulu.md)
 scikit-learn
+# open3d (isteğe bağlı): yalnızca .pcd dosyası okumak/yazmak için; .npy taramalarında gerekmez

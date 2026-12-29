@@ -148,7 +148,7 @@ Kusur haritası, taramanın sağlam bir ürünün yüzeyinden ne kadar saptığ�
 | --- | --- |
 | Eren Güler | Project manager, simulation (Newton line, model–simulation integration) |
 | Cem Bakan | Data (dataset, category selection, point cloud preprocessing) |
-| Hakan Dal | Model development (method selection, training, AUROC evaluation) |
+| Hakan Dal | Model development (method selection, adaptation, thresholds, AUROC evaluation) |
 | Muhammed Yıldırım | Analysis, testing and reporting |
 
 Advisor: Dr. Yıldıray Anagün

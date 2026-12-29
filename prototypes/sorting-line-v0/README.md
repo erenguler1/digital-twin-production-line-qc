@@ -21,7 +21,7 @@ This prototype is a feasibility check, not the planned system:
 - **Decisions are precomputed.** All products are inspected when the scene starts; the scan gate only reveals the result. Capturing a point cloud from the simulated product at the gate is not implemented yet.
 - **Box products.** Products are boxes with altered dimensions, not Anomaly-ShapeNet meshes.
 
-These are replaced step by step in `src/qc_twin/` (model, live scanning, real meshes).
+The final version replaces them: the line with real meshes and scanning is in `prototypes/newton-line/`, the AF3AD model is in `src/qc_twin/model/`.
 
 ## Run
 

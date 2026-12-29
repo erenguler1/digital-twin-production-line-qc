@@ -3,7 +3,7 @@
 #
 # Kullanım (repo kök klasöründe):  python prototypes/newton-line/final_video.py
 # Düşük çözünürlüklü hızlı deneme:  python prototypes/newton-line/final_video.py --hizli
-# Çıktı: prototypes/newton-line/medya/final_video.mp4 ve final_video.gif
+# Çıktı: prototypes/newton-line/medya/final_video.mp4 ve final_video.webp
 # Ekran kartı olmayan makinede (Linux/Colab) önce sanal ekran gerekir (Xvfb + Mesa, newton_hat.ipynb ilk hücre).
 import csv
 import math
@@ -234,15 +234,15 @@ def main():
     yazici.close()
     print(f"Video: {CIKTI}.mp4")
 
-    # README için döngüsel GIF: yalnızca iki istasyon (başlık kartları olmadan), 800 px, 10 fps
+    # README için döngüsel WebP: yalnızca iki istasyon (başlık kartları olmadan), 1600 px, 20 fps (GIF'ten net: 256 renk sınırı yok)
     a1 = 3.5 + 2.5                                     # ilk iki kartın süresi
     a2 = a1 + sure_1 + 2.5
     os.system(f'ffmpeg -y -loglevel error -i {CIKTI}.mp4 -filter_complex "'
               f'[0:v]trim={a1:.2f}:{a1 + sure_1 - 1.9:.2f},setpts=PTS-STARTPTS[x];'
               f'[0:v]trim={a2:.2f}:{a2 + sure_2:.2f},setpts=PTS-STARTPTS[y];'
-              f'[x][y]concat=n=2:v=1,fps=10,scale=800:-1:flags=lanczos,split[a][b];'
-              f'[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" {CIKTI}.gif')
-    print(f"GIF: {CIKTI}.gif")
+              f'[x][y]concat=n=2:v=1,fps=20,scale=1600:-2:flags=lanczos[z]" '
+              f'-map "[z]" -c:v libwebp_anim -lossless 0 -q:v 60 -compression_level 4 -loop 0 {CIKTI}.webp')
+    print(f"WebP: {CIKTI}.webp")
 
 
 if __name__ == "__main__":

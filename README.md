@@ -2,7 +2,7 @@
 
 A virtual quality-control line built on the [Newton](https://github.com/newton-physics/newton) physics engine, where a 3D anomaly detection model inspects every product on a moving conveyor and a robot arm sorts out the ones that are not accepted.
 
-[![Newton line: 3D scan station and robot sorting](prototypes/newton-line/medya/final_video.gif)](prototypes/newton-line/medya/final_video.mp4)
+[![Newton line: 3D scan station and robot sorting](prototypes/newton-line/medya/final_video.webp)](prototypes/newton-line/medya/final_video.mp4)
 
 *Click for the full HD video. Green: accept, orange: human review, red: reject. The decisions come from the real model scores.*
 

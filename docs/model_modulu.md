@@ -173,10 +173,10 @@ Rapor için: istasyon gereksinimi çok açılı tarama; gürültü ≤ ~1 mm (fi
 işlemesiyle). Filtre açılırsa eşikler aynı filtreyle yeniden kalibre edilmeli. Hat ve video filtresiz v1
 skorlarıyla çalışır; filtre hatta varsayılan olarak kapalıdır (Eren ile, 24 Aralık).
 
-**Hat hızı ve süre (filtrenin kapalı olmasının gerekçesi):** Ürünler tarayıcıdan ~0,67 sn'de bir geçiyor
-(12 cm aralık, 0,18 m/s bant). Filtresiz skorlama ürün başına ~0,08–0,16 sn ile bu aralığa rahatça sığıyor.
-duzlem:64 filtresi CPU'da tek başına ~0,7 sn sürüyor (k-d ağacı ve yerel düzlem hesabı); skorlama ~1 sn'ye çıkarsa
-tarama istasyonu darboğaz olur. Filtre açılacaksa skorlama paralel ya da GPU'da yapılmalı veya bant yavaşlatılmalı.
+**Hat hızı ve süre (filtrenin kapalı olmasının gerekçesi):** Final hatta ürünler tarayıcıdan ~1,08 sn'de bir geçiyor
+(`kararlar.csv`, `zaman_s`). Filtresiz skorlama ürün başına ~0,08–0,16 sn ile bu aralığa rahatça sığıyor.
+duzlem:64 filtresi CPU'da tek başına ~0,7 sn sürüyor (k-d ağacı ve yerel düzlem hesabı); skorlama ~0,9 sn'ye çıkar
+ve zaman payını büyük ölçüde tüketir. Filtre açılacaksa filtre GPU'da ya da paralel çalıştırılmalı veya bant yavaşlatılmalı.
 
 ### Önceki deney (16–17 Aralık, 6 prototip taraması)
 

@@ -99,6 +99,15 @@ def main():
         # referans yüzeyi bu ürünün duruşuna getiren dönüşüm (panelde yan yana aynı yönde dursunlar)
         sey = yuzey[ref_ad][3][40000:46000]
         sonuc[f"refnokta_{no}"] = (((sey - t) / s) @ R).astype(np.float16)
+        uzak = d / s
+        if uzak.max() > 0.02:                                      # belirgin fark varsa: yakınlaştırma için o bölgenin sık noktaları
+            k = uzak > 0.02
+            c = np.average(tarama[k], axis=0, weights=uzak[k])
+            r90 = np.quantile(np.linalg.norm(tarama[k] - c, axis=1), 0.9)
+            yaricap = float(np.clip(3.0 * r90, 0.3, 0.8))
+            tum = ((yuzey[ref_ad][3][:40000] - t) / s) @ R         # taramayla aynı sıklık
+            sonuc[f"yakin_{no}"] = np.array([*c, yaricap], dtype=np.float32)
+            sonuc[f"refyakin_{no}"] = tum[np.linalg.norm(tum - c, axis=1) < yaricap].astype(np.float16)
         print(f"{no:2d} {r['kaynak']:<19} ref {ref_ad:<17} medyan {np.median(d):.4f}  %99 {np.quantile(d, .99):.4f}  "
               f"en büyük {d.max():.4f}", flush=True)
     np.savez_compressed(CIKTI, **sonuc)

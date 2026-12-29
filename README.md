@@ -122,7 +122,7 @@ Ret ve kalite sorumlusu kararı verilen ürünlerin doğrulandığı ekran (anal
 
 Ürünlerin gerçek etiketi varsayılan olarak gizlidir, "Test modu" düğmesiyle açılır. `app/panel/kalite_paneli.html` dosyası çift tıklanınca tarayıcıda açılır ve internet gerektirmez. Yeniden üretmek için `python scripts/panel_olustur.py` çalıştırılır.
 
-Kusur haritası, taramanın sağlam bir ürünün yüzeyinden ne kadar saptığını gösterir (`scripts/referans_farki.py`, ICP ile hizalama). Model çıktısı değildir ve karara etkisi yoktur; kalite sorumlusunun kusurun yerini görmesi içindir.
+Kusur haritası, taramanın sağlam bir ürünün yüzeyinden ne kadar saptığını gösterir (`scripts/referans_farki.py`, ICP ile hizalama). Model çıktısı değildir ve karara etkisi yoktur; kalite sorumlusunun kusurun yerini görmesi içindir. Küçük kusurlar için "kusura yakınlaş" düğmesi (Z) o bölgeyi taramanın sık noktalarıyla büyütür.
 
 ## Newton Hat Prototipi (RAD)
 6 ürün (3 sağlam, 3 kusurlu şişe) dairesel bantta taşınıyor; sanal 3B tarayıcıdan geçerken her ürünün 40.000 noktalık tam yüzey bulutu (.pcd + .npy, data/newton_scans/) kaydediliyor.

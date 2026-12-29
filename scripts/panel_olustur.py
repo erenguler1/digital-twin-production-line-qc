@@ -19,6 +19,7 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARAMA = os.path.join(KOK, "data", "newton_scans_v1")
 NOKTA_SKOR = os.path.join(TARAMA, "nokta_skorlari")
 FARK = os.path.join(TARAMA, "referans_farki.npz")
+YAKIN_NOKTA = 6000                             # kusur çevresinde eklenen en fazla nokta
 FARK_ALT, FARK_UST = 12, 60                    # renk ölçeği, binde bir (≈ 1,2 mm gri biter, 6 mm tam kırmızı); tüm ürünlerde aynı
 ESIK = os.path.join(KOK, "configs", "thresholds.json")
 SABLON = os.path.join(KOK, "app", "panel", "sablon.html")
@@ -73,7 +74,21 @@ def urun_verisi(satir, esik, rng, fark):
         ref_p = np.clip((fark[f"refnokta_{no}"].astype(np.float32)[:NOKTA] - merkez) / olcek, -1.02, 1.02)
         ref_p = np.round(ref_p * 32000).astype(np.int16)
 
+    yakin = {}
+    if f"yakin_{no}" in fark:                       # kusur çevresi: taramanın kalan noktaları (yakınlaştırınca çizilir)
+        *c, yaricap = fark[f"yakin_{no}"]
+        ic = np.linalg.norm(bulut - np.array(c), axis=1) < yaricap
+        ic[sec] = False
+        i = np.flatnonzero(ic)
+        i = i if len(i) <= YAKIN_NOKTA else rng.choice(i, YAKIN_NOKTA, replace=False)
+        rp = fark[f"refyakin_{no}"].astype(np.float32)
+        rp = rp if len(rp) <= YAKIN_NOKTA else rp[rng.choice(len(rp), YAKIN_NOKTA, replace=False)]
+        kodla = lambda a: b64(np.round(np.clip((a - merkez) / olcek, -1.02, 1.02) * 32000).astype(np.int16))
+        yakin = {"p": kodla(bulut[i]), "ref": kodla(rp),
+                 "g": b64(np.clip((d[i] - FARK_ALT) / (FARK_UST - FARK_ALT) * 255, 0, 255).astype(np.uint8))}
+
     return {
+        "yakin": yakin or None,
         "g": b64(g) if g is not None else None, "ref": str(fark[f"ref_{no}"]) if g is not None else None,
         "ref_p": b64(ref_p) if g is not None else None, "fark": round(float(d.max()) / 10, 1) if g is not None else None,
         "urun": int(satir["urun"]), "kaynak": satir["kaynak"], "kategori": satir["kategori"],

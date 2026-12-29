@@ -66,8 +66,15 @@
   .goruntu{position:relative;background:var(--sahne);border-radius:12px;overflow:hidden;aspect-ratio:4/3}
   .goruntu canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
   .goruntu .not{position:absolute;left:10px;bottom:8px;color:#8fa1b8;font-size:11.5px}
-  .goruntu .etk{position:absolute;left:10px;top:8px;color:#dbe4ef;font-size:12px;font-weight:600;background:rgba(0,0,0,.35);padding:2px 8px;border-radius:6px}
-  .goruntu .lejant{position:absolute;left:10px;top:40px;color:#cdd8e6;font-size:12px;display:flex;align-items:center;gap:6px}
+  .goruntu .etk{position:absolute;left:10px;top:8px;color:#dbe4ef;font-size:12px;font-weight:600;background:rgba(7,11,17,.78);padding:2px 8px;border-radius:6px}
+  .goruntu .lejant,.goruntu .not{background:rgba(7,11,17,.72);border-radius:6px;padding:2px 7px}
+  .goruntu .lejant{position:absolute;left:10px;top:42px;color:#cdd8e6;font-size:12px;display:flex;align-items:center;gap:6px}
+  .zoom{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+  .zoom button{width:30px;height:30px;padding:0;border:1px solid #3a4a60;border-radius:7px;background:rgba(20,30,44,.88);color:#e6edf6;font:600 17px/1 system-ui,sans-serif;cursor:pointer;display:grid;place-items:center}
+  .zoom button:hover:not(:disabled){background:#2a3b52} .zoom button:disabled{opacity:.35;cursor:default}
+  .zoom button:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px}
+  .zoom button.acik,.zoom button.acik:hover:not(:disabled){background:#f0a124;border-color:#f0a124;color:#16202e}
+  .zoom svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
   .goruntu .lejant i{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#687486,#f5c632 30%,#f03228)}
   dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
   dt{color:var(--soluk)} dd{margin:0;font-variant-numeric:tabular-nums}
@@ -253,30 +260,69 @@ function referans(u){   // altın örnek: aynı kategorideki en düşük skorlu 
 }
 
 // ---- 3B görüntüleyici: ortak açı, birden çok tuval ----
-const G3 = {aci:0.6, egim:0.32, surukle:null, liste:[], merkez:null, t:0, dur:false, urun:null};
+const G3 = {aci:0.6, egim:0.32, surukle:null, liste:[], merkez:null, t:0, dur:false, urun:null,
+  zoom:1, zoomH:1, odak:[0,0,0], odakH:[0,0,0], kusur:null};        // zoom/odak yumuşak geçişle zoomH/odakH değerine gider
+const ZOOM_UST = 8;
+function zoomAyarla(z){      // elle yakınlaştırma: kusur biliniyorsa ona, bilinmiyorsa ürünün merkezine
+  G3.zoomH = Math.max(1, Math.min(ZOOM_UST, z));
+  G3.odakH = G3.zoomH <= 1.01 || !G3.kusur ? [0,0,0] : G3.kusur.p;
+  if (G3.zoomH <= 1.01) G3.zoomH = 1;
+  zoomDugme();
+}
+function kusuraYakinlas(){
+  if (!G3.kusur) return;
+  if (G3.zoomH > 1) { zoomAyarla(1); return; }             // ikinci basışta geri
+  G3.dur = false; G3.t = 0; if (G3.merkez !== null) G3.aci = G3.merkez; G3.egim = 0.32;
+  zoomAyarla(G3.kusur.zoom);
+}
+function zoomDugme(){
+  if (!$("z-arti")) return;
+  $("z-arti").disabled = G3.zoomH >= ZOOM_UST; $("z-eksi").disabled = G3.zoomH <= 1;
+  if ($("z-kusur")) { $("z-kusur").classList.toggle("acik", G3.zoomH > 1); $("z-kusur").setAttribute("aria-pressed", G3.zoomH > 1); }
+}
+function kusurBolgesi(u){    // haritadaki farklı bölgenin merkezi ve ekrana sığacak yakınlık
+  const H = harita(u), P = noktalar(u, "ideal"); if (!H) return null;
+  let x = 0, y = 0, z = 0, w = 0; const I = [];
+  for (let i = 0; i < H.length; i++) if (H[i] > 40) { I.push(i); w += H[i]; x += H[i]*P[3*i]; y += H[i]*P[3*i+1]; z += H[i]*P[3*i+2]; }
+  if (I.length < 4) return null;
+  const m = [x/w/32000, y/w/32000, z/w/32000];
+  const d = I.map(i => Math.hypot(P[3*i]/32000 - m[0], P[3*i+1]/32000 - m[1], P[3*i+2]/32000 - m[2])).sort((a, b) => a - b);
+  return {p: m, zoom: Math.max(2, Math.min(6, 0.6 / d[Math.floor(d.length*0.9)]))};
+}
 function renkY(z){ const t = (z+1)/2; return [118+t*92, 148+t*82, 188+t*58]; }
 function renkH(v){ const t = v/255; if (t < .3){ const a=t/.3; return [104+a*141, 116+a*82, 134-a*84]; }
   const a=(t-.3)/.7; return [245-a*5, 198-a*148, 50-a*10]; }
-function sahne(cv, P, H){
-  const n = P.length / 3, xs = new Float32Array(n), ys = new Float32Array(n), zs = new Float32Array(n);
-  const sira = new Uint32Array(n).map((_, i) => i);
+function birlestir(a, b){ const c = new a.constructor(a.length + b.length); c.set(a); c.set(b, a.length); return c; }
+function yakinVeri(u){       // kusur çevresinin sık noktaları (yalnızca yakınlaşınca çizilir)
+  if (!u.yakin) return null;
+  return u._yk = u._yk || {p: new Int16Array(bayt(u.yakin.p).buffer), ref: new Int16Array(bayt(u.yakin.ref).buffer), g: bayt(u.yakin.g)};
+}
+function sahne(cv, P, H, P2, H2){
+  const n1 = P.length / 3;
+  if (P2) { P = birlestir(P, P2); if (H) H = birlestir(H, H2); }
+  const nT = P.length / 3, n = nT, xs = new Float32Array(n), ys = new Float32Array(n), zs = new Float32Array(n);
+  const tampon = new Uint32Array(n);
   const g = {cv, ciz(){
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     if (!r.width) return;
     if (cv.width !== Math.round(r.width*dpr)) { cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
     const ctx = cv.getContext("2d"), ca = Math.cos(G3.aci), sa = Math.sin(G3.aci), ce = Math.cos(G3.egim), se = Math.sin(G3.egim);
-    const s = Math.min(cv.width, cv.height) * 0.42, cx = cv.width/2, cy = cv.height/2;
-    for (let i = 0; i < n; i++){
-      const x = P[3*i]/32000, y = P[3*i+1]/32000, z = P[3*i+2]/32000;
+    const s = Math.min(cv.width, cv.height) * 0.42 * G3.zoom, cx = cv.width/2, cy = cv.height/2, [ox, oy, oz] = G3.odak;
+    const nC = G3.zoom > 1.15 ? n : n1; let gor = 0;            // görünmeyen noktalar sıralamaya girmez
+    for (let i = 0; i < nC; i++){
+      const x = P[3*i]/32000 - ox, y = P[3*i+1]/32000 - oy, z = P[3*i+2]/32000 - oz;
       const x1 = x*ca - y*sa, y1 = x*sa + y*ca, y2 = y1*ce - z*se, z2 = y1*se + z*ce;
-      xs[i] = cx + x1*s; ys[i] = cy - z2*s; zs[i] = y2;
+      const X = cx + x1*s, Y = cy - z2*s; if (X < -9 || Y < -9 || X > cv.width + 9 || Y > cv.height + 9) continue;
+      xs[i] = X; ys[i] = Y; zs[i] = y2; tampon[gor++] = i;
     }
+    const sira = tampon.subarray(0, gor);
     // farklı bölge en son çizilir; ürünün arkasında ya da iç yüzeyinde kalsa da görünür
     if (H) sira.sort((a, b) => ((H[a] > 25) - (H[b] > 25)) || zs[b] - zs[a]); else sira.sort((a, b) => zs[b] - zs[a]);
     ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--sahne"); ctx.fillRect(0, 0, cv.width, cv.height);
-    const boy = Math.max(1.6, 2.1 * dpr * (n < 4000 ? 1.25 : 1));
-    for (let k = 0; k < n; k++){
-      const i = sira[k], c = H ? renkH(H[i]) : renkY(P[3*i+2]/32000), d = 0.62 + 0.38 * (1 - (zs[i]+1)/2);
+    const boy = Math.max(1.6, 2.1 * dpr * (n1 < 4000 ? 1.25 : 1)) * Math.pow(G3.zoom, n > n1 ? 0.35 : 0.6);      // yakınlaşınca noktalar seyrelir, biraz büyütülür
+    for (let k = 0; k < gor; k++){
+      const i = sira[k];
+      const c = H ? renkH(H[i]) : renkY(P[3*i+2]/32000), d = 0.62 + 0.38 * (1 - (zs[i]+1)/2);
       ctx.fillStyle = `rgb(${c[0]*d|0},${c[1]*d|0},${c[2]*d|0})`;
       const b = H && H[i] > 25 ? boy*1.7 : boy;
       ctx.fillRect(xs[i]-b/2, ys[i]-b/2, b, b);
@@ -285,13 +331,17 @@ function sahne(cv, P, H){
   cv.onpointerdown = e => { G3.dur = true; G3.surukle = {x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; };
   cv.onpointermove = e => { if (!G3.surukle) return; G3.aci += (e.clientX - G3.surukle.x) * 0.01;
     G3.egim = Math.max(-1.2, Math.min(1.2, G3.egim + (e.clientY - G3.surukle.y) * 0.01)); G3.surukle = {x:e.clientX, y:e.clientY}; };
+  cv.onwheel = e => { if (!e.ctrlKey || !$("z-arti")) return; e.preventDefault(); zoomAyarla(G3.zoomH * Math.exp(-e.deltaY * 0.01)); };   // iz sürme panelinde iki parmakla sıkıştırma
+  cv.addEventListener("gesturestart", e => { e.preventDefault(); G3.g0 = G3.zoomH; });                                              // Safari'de aynı hareket
+  cv.addEventListener("gesturechange", e => { e.preventDefault(); if ($("z-arti")) zoomAyarla(G3.g0 * e.scale); });
   cv.onpointerup = () => { G3.surukle = null; cv.style.cursor = "grab"; };
   return g;
 }
 (function dongu(){
   if (!G3.surukle && !G3.dur) {          // kusur bölgesi biliniyorsa önünde salınır, yoksa tam tur döner; sürükleyince durur
-    if (G3.merkez !== null) { G3.t += 0.012; G3.aci = G3.merkez + 0.6*Math.sin(G3.t); } else G3.aci += 0.004;
+    if (G3.merkez !== null) { G3.t += 0.012; G3.aci = G3.merkez + (G3.zoomH > 1 ? 0.35 : 0.6)*Math.sin(G3.t); } else G3.aci += 0.004;
   }
+  G3.zoom += (G3.zoomH - G3.zoom) * 0.14; G3.odak = G3.odak.map((v, i) => v + (G3.odakH[i] - v) * 0.14);
   G3.liste = G3.liste.filter(g => g.cv.isConnected);
   G3.liste.forEach(g => g.ciz());
   requestAnimationFrame(dongu);
@@ -383,7 +433,9 @@ function goster(no){
         <div class="sahneler ${karsilastir && ref ? "iki" : ""}">
           <div class="goruntu"><canvas id="cv1"></canvas><div class="etk">Bu ürün${testModu ? " · " + u.kaynak : ""}</div>
             ${harita(u) ? `<div class="lejant">az <i></i> çok fark</div>` : ""}
-            <div class="not">Sürükleyerek döndür · ${kosul === "ideal" ? "6.000" : "3.000"} nokta</div></div>
+            <div class="zoom">${kusurBolgesi(u) ? `<button id="z-kusur" title="Kusura yakınlaş (Z)" aria-label="Kusura yakınlaş"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>` : ""}
+              <button id="z-eksi" title="Uzaklaş (−)" aria-label="Uzaklaş">−</button><button id="z-arti" title="Yakınlaş (+)" aria-label="Yakınlaş">+</button></div>
+            <div class="not">Sürükleyerek döndür</div></div>
           ${karsilastir && ref ? `<div class="goruntu"><canvas id="cv2"></canvas><div class="etk">Sağlam referans${testModu ? " · " + ref.kaynak : ""}</div></div>` : ""}
         </div>
         <h3>Kusurun yeri</h3>
@@ -420,11 +472,15 @@ function goster(no){
         </dl>
         ${testModu ? `<div class="test">Simülasyon test etiketi: <b>${u.etiket === "kusurlu" ? "kusurlu" : "sağlam"}</b>${u.kusur_turu !== "yok" ? " · " + u.kusur_turu : ""}
           · ${u.dogru ? "karara uygun bölgeye ayıklandı ✓" : "karara uymayan bölgeye gitti ✗"}</div>` : ""}
-        <div class="ipucu">Kısayollar: <kbd>↑</kbd> <kbd>↓</kbd> ürünler arası · <kbd>K</kbd> kusurlu · <kbd>Y</kbd> yanlış alarm · <kbd>R</kbd> referans · <kbd>H</kbd> harita</div>
+        <div class="ipucu">Kısayollar: <kbd>↑</kbd> <kbd>↓</kbd> ürünler arası · <kbd>K</kbd> kusurlu · <kbd>Y</kbd> yanlış alarm · <kbd>R</kbd> referans · <kbd>H</kbd> harita · <kbd>Z</kbd> kusura yakınlaş · <kbd>+</kbd> <kbd>−</kbd> yakınlık</div>
       </div>
     </div>`;
   if ($("renk")) $("renk").onchange = e => { renkMod = e.target.value; e.target.blur(); goster(no); };
-  if (G3.urun !== no) { G3.urun = no; G3.dur = false; G3.t = 0; G3.merkez = kusurAcisi(u); if (G3.merkez !== null) G3.aci = G3.merkez; }
+  G3.kusur = kusurBolgesi(u);
+  if (G3.urun !== no) { G3.zoom = G3.zoomH = 1; G3.odak = [0,0,0]; G3.odakH = [0,0,0]; G3.urun = no; G3.dur = false; G3.t = 0; G3.merkez = kusurAcisi(u); if (G3.merkez !== null) G3.aci = G3.merkez; }
+  $("z-arti").onclick = () => zoomAyarla(G3.zoomH * 1.5); $("z-eksi").onclick = () => zoomAyarla(G3.zoomH / 1.5);
+  if ($("z-kusur")) $("z-kusur").onclick = kusuraYakinlas;
+  zoomDugme();
   $("kosul").onchange = e => { kosul = e.target.value; e.target.blur(); goster(no); };
   if ($("kars")) $("kars").onchange = e => { karsilastir = e.target.checked; e.target.blur(); goster(no); };
   if (bekliyor) {
@@ -437,8 +493,9 @@ function goster(no){
     if ($("b-geri-al")) $("b-geri-al").onclick = () => { sakla(); delete kayit[no]; kaydet(); ozet(); goster(no); };
     $("b-kusurlu").onclick = () => isle(no, "kusurlu"); $("b-alarm").onclick = () => isle(no, "yanlis_alarm");
   }
-  const s = [sahne($("cv1"), noktalar(u, kosul), harita(u))];
-  if ($("cv2")) s.push(sahne($("cv2"), u.ref_p ? (u._r = u._r || new Int16Array(bayt(u.ref_p).buffer)) : noktalar(ref, kosul) || noktalar(ref, "ideal"), null));
+  const yk = harita(u) && renkMod === "fark" ? yakinVeri(u) : null;      // sık noktaların rengi yalnızca referans farkı için var
+  const s = [sahne($("cv1"), noktalar(u, kosul), harita(u), yk && yk.p, yk && yk.g)];
+  if ($("cv2")) s.push(sahne($("cv2"), u.ref_p ? (u._r = u._r || new Int16Array(bayt(u.ref_p).buffer)) : noktalar(ref, kosul) || noktalar(ref, "ideal"), null, yk && yk.ref));
   G3.liste = s;
 }
 function isle(no, karar){
@@ -460,6 +517,9 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); goster(L[i-1].urun); }
   else if (e.key.toLowerCase() === "k" && $("b-kusurlu")) isle(secili, "kusurlu");
   else if (e.key.toLowerCase() === "y" && $("b-alarm")) isle(secili, "yanlis_alarm");
+  else if (e.key.toLowerCase() === "z" && $("z-kusur")) kusuraYakinlas();
+  else if (e.key === "+" || e.key === "=") zoomAyarla(G3.zoomH * 1.5);
+  else if (e.key === "-") zoomAyarla(G3.zoomH / 1.5);
   else if (e.key.toLowerCase() === "h" && $("renk")) { const m = modlar(U.find(u => u.urun === secili)); renkMod = renkMod === "yok" ? m[0][0] : "yok"; goster(secili); }
   else if (e.key.toLowerCase() === "r" && $("kars")) { karsilastir = !karsilastir; goster(secili); }
 });
@@ -538,6 +598,7 @@ $("sifirla").onclick = () => { oyun = {faz:1, t:0, calisiyor:false, son:null, ba
 
 // ---- dayanıklılık ----
 function dayanSahne(){
+  G3.zoom = G3.zoomH = 1; G3.odak = [0,0,0]; G3.odakH = [0,0,0]; G3.kusur = null; G3.urun = null; G3.merkez = null; G3.dur = false;
   const u = U.find(x => x.urun === +$("dayan-urun").value);
   $("dayan-sahne").innerHTML = VERI.deneyler.map(d => `<div class="goruntu"><canvas id="d-${d.anahtar}"></canvas><div class="etk">${d.ad}</div></div>`).join("");
   G3.liste = VERI.deneyler.filter(d => noktalar(u, d.anahtar)).map(d => sahne($("d-" + d.anahtar), noktalar(u, d.anahtar), null));
